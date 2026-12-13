@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { readCampusFacilities } from '$lib/server/campus-facilities';
 import { dev } from '$app/environment';
+import { chatDemo } from '$lib/server/chat/demo';
 import { isOutsidePreview, koreanDate } from '$lib/domain/restaurants';
 import { readOutsideCatalog } from '$lib/server/restaurants';
 import { readFestivalForPage } from '$lib/server/festival-catalog';
@@ -28,6 +29,7 @@ const readPublicNotice = createPublicDataCache<Awaited<ReturnType<typeof getHome
 const readRestaurants = createPublicDataCache<Awaited<ReturnType<typeof readOutsideCatalog>>>(30_000);
 
 export async function load({ platform, locals, url }) {
+	const chatPrototype = Boolean(chatDemo({ platform, url }));
 	const loadPolicy = getHomeLoadPolicy(url.searchParams.get('panel'));
 
 	const weeklyMenu = loadPolicy.needsCafeteriaMenu
@@ -105,7 +107,8 @@ export async function load({ platform, locals, url }) {
 
 	return {
 		...homeData,
-		communityPrototype: dev,
+		communityPrototype: dev || chatPrototype,
+		chatPrototype,
 		outsideRestaurants: outsideCatalog.restaurants,
 		initialOutsideZone: url.searchParams.get('outside'),
 		initialOutsidePlaceId: url.searchParams.get('restaurant'),

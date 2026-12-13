@@ -2,7 +2,7 @@ import type { ChatSource } from './chat';
 
 export const communityFeatures = [
 	{ id: 'contest', name: '공모전', icon: 'edit' },
-	{ id: 'instating', name: '인스타팅', icon: 'comment' },
+	{ id: 'instating', name: '인스타팅', icon: 'post_office' },
 	{ id: 'roommate', name: '기숙사 룸메이트', icon: 'home' }
 ] as const;
 

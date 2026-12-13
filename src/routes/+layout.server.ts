@@ -1,14 +1,11 @@
 import type { LayoutServerLoad } from './$types';
 import { env } from '$env/dynamic/private';
-import { localDemo } from '$lib/server/chat/context';
+import { chatDemo, demoUser } from '$lib/server/chat/demo';
 
-export const load: LayoutServerLoad = async ({ locals, url, cookies }) => {
-	const demo = localDemo(url);
+export const load: LayoutServerLoad = async ({ locals, url, platform, cookies }) => {
+	const demo = Boolean(chatDemo({ url, platform }));
 	let recoveryUser = locals.user && env.CHAT_HUB_URL && env.CHAT_HUB_SECRET ? locals.user.id : null;
-	if (demo) {
-		const id = Number(cookies.get('chat_demo_user'));
-		recoveryUser = [1, 2, 3].includes(id) ? id : null;
-	}
+	if (demo) recoveryUser = demoUser(cookies) || null;
 	return {
 		chatRecovery: recoveryUser ? { user: recoveryUser, demo } : null,
 		user: locals.user

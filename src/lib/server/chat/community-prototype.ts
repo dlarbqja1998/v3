@@ -19,7 +19,7 @@ export async function prototypeRequests(db: ChatDatabase, posts: CommunityPost[]
 	return { requests: rows as PrototypeRequest[], taken: taken.map(r => String(r.post_id)) };
 }
 
-// 호출자가 여는 로컬 트랜잭션 안에서 수락과 방 생성을 함께 확정한다.
+// 같은 글의 신청과 수락을 직렬화하고, 방 생성까지 한 트랜잭션에서 확정한다.
 export async function actOnPrototype(db: ChatDatabase, post: CommunityPost, user: number, action: string, applicant: number) {
 	if (post.source === 'contest' && post.filter !== '접수 중') error(409, '아직 접수 기간이 아니에요.');
 	const deciding = action === 'accept' || action === 'decline';

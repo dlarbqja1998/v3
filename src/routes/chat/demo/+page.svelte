@@ -10,14 +10,16 @@
 	];
 </script>
 
-<svelte:head><title>로컬 채팅 테스트 | 골라바유</title></svelte:head>
+<svelte:head><title>테스트 계정 | 골라바유</title></svelte:head>
 <header class="chat-header">
-	<span></span>
-	<h1>로컬 채팅 테스트</h1>
+	<a href="/">홈</a>
+	<h1>테스트 계정</h1>
+	{#if data.selected}<a href="/chat">채팅</a>{/if}
 </header>
 <div class="chat-scroll">
-	<h2>테스트 계정</h2>
-	<p>일반 창과 시크릿 창에서 서로 다른 계정을 선택해 대화해 보세요.</p>
+	<h2>어떤 계정으로 테스트할까요?</h2>
+	<p>한 기기에서 계정을 바꾸거나, 두 기기에서 다른 계정을 골라 대화해 보세요.</p>
+	{#if data.shared}<p>팀이 신청과 대화 내용을 공유합니다. 개인정보는 입력하지 마세요.</p>{/if}
 	<form method="POST" use:enhance action={data.next ? '?/account&next=' + encodeURIComponent(data.next) : '?/account'}>
 		{#each names as name, i}<button
 				type="submit"
@@ -28,7 +30,7 @@
 			>{/each}
 	</form>
 	{#if data.selected}
-		<h2>{names[data.selected - 1]}의 매칭</h2>
+		<h2>{names[data.selected - 1]}의 예시 채팅방</h2>
 		<p>
 			{[
 				'다온의 포스트잇을 가져가면 1:1 방이 열립니다.',
@@ -60,7 +62,7 @@
 		margin: 12px 0;
 	}
 	button,
-	a {
+	.chat-scroll a {
 		min-height: 48px;
 		display: flex;
 		align-items: center;

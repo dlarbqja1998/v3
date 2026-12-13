@@ -10,7 +10,7 @@
 		type ChatMessage,
 		type ChatRoom
 	} from '$lib/domain/chat';
-	let { data }: { data: { room: ChatRoom; messages: ChatMessage[]; user: number; demo: boolean } } =
+	let { data }: { data: { room: ChatRoom; messages: ChatMessage[]; user: number; demo: boolean; directSocket?: boolean } } =
 		$props();
 	let room = $state(untrack(() => data.room));
 	let messages = $state<ChatMessage[]>(untrack(() => data.messages));
@@ -274,11 +274,12 @@
 				return;
 			}
 			try {
-				const { ticket } = await request<{ ticket: string }>('?connect');
+				const protocols = ['golabau-chat'];
+				if (!data.directSocket) protocols.push((await request<{ ticket: string }>('?connect')).ticket);
 				if (!alive || current !== generation) return;
 				const url = new URL('/chat/socket/' + room.id, location.href);
 				url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-				socket = new WebSocket(url, ['golabau-chat', ticket]);
+				socket = new WebSocket(url, protocols);
 				socket.onopen = () => {
 					if (current === generation) {
 						attempts = 0;

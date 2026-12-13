@@ -65,6 +65,7 @@ declare global {
 		}
 		interface Platform {
 			env?: {
+				TEAM_CHAT?: import('$lib/server/chat/demo').ChatDemo;
 				ADMIN_LOGIN_RATE_LIMITER?: {
 					limit(options: { key: string }): Promise<{ success: boolean }>;
 				};

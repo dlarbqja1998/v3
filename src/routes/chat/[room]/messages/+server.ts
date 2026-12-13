@@ -11,9 +11,12 @@ function cursor(value: unknown) {
 	return n;
 }
 export const GET: RequestHandler = async (event) => {
-	const { db, user } = await chatContext(event);
+	const { db, user, demo } = await chatContext(event);
 	const room = await roomFor(db, user, event.params.room);
-	if (event.url.searchParams.has('connect')) return json({ ticket: await liveTicket(room.id) });
+	if (event.url.searchParams.has('connect')) {
+		if (demo?.notify) return new Response(null, { status: 204 });
+		return json({ ticket: await liveTicket(room.id) });
+	}
 	const before = cursor(event.url.searchParams.get('before'));
 	const after = event.url.searchParams.has('after')
 		? cursor(event.url.searchParams.get('after'))
@@ -22,7 +25,8 @@ export const GET: RequestHandler = async (event) => {
 	return json({ room, messages: await messagesFor(db, user, room.id, before, after) });
 };
 export const POST: RequestHandler = async (event) => {
-	const { db, user } = await chatContext(event);
+	const { db, user, demo } = await chatContext(event);
+	const notify = demo?.notify ?? notifyRoom;
 	const room = event.params.room;
 	if (!isChatId(room)) error(404);
 	const data = await event.request.json().catch(() => null);
@@ -34,7 +38,7 @@ export const POST: RequestHandler = async (event) => {
 		case 'block':
 		case 'unblock':
 			await setDirectBlock(db, user, room, data.action === 'block');
-			await notifyRoom(room);
+			await notify(room);
 			return json({ ok: true });
 		case 'report': {
 			const seq = cursor(data.sequence);
@@ -69,7 +73,7 @@ export const POST: RequestHandler = async (event) => {
 			});
 			if (limit && !limit.success) error(429, '잠시 후 다시 보내 주세요.');
 			const sequence = await sendMessage(db, user, room, data.clientId, data.body);
-			const notified = await notifyRoom(room);
+			const notified = await notify(room);
 			return json({ sequence, notified });
 		}
 		default:

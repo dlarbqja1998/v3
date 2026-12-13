@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prototypePosts } from '$lib/domain/community-prototype';
+import { actOnPrototype, prototypeRequests } from './community-prototype';
 import {
 	markRead,
 	messagesFor,
@@ -21,6 +23,10 @@ describe('매칭 공통 채팅', () => {
 			"CREATE TABLE users(id int PRIMARY KEY, nickname text); INSERT INTO users VALUES(1,'하늘'),(2,'다온'),(3,'가람')"
 		);
 		await pg.exec(await readFile('drizzle/0014_common_chat.sql', 'utf8'));
+		await pg.exec(`CREATE TABLE community_demo_requests (
+			post_id text NOT NULL, applicant integer NOT NULL REFERENCES users(id),
+			status text NOT NULL, room_id uuid REFERENCES chat_rooms(id), PRIMARY KEY(post_id, applicant)
+		)`);
 		db = (statements) =>
 			pg.transaction(async (tx) => {
 				const rows = [];
@@ -31,6 +37,40 @@ describe('매칭 공통 채팅', () => {
 	}, 30000);
 	afterAll(async () => {
 		await pg?.close();
+	});
+
+	it('공모전 신청을 수락한 사람만 동일한 팀 채팅방에 참여한다', async () => {
+		const post = prototypePosts.find(p => p.id === 'contest-campus')!;
+		for (const member of [1, 2]) {
+			await actOnPrototype(db, post, member, 'apply', 0);
+			await actOnPrototype(db, post, member, 'apply', 0);
+		}
+		expect((await prototypeRequests(db, [post], 3)).requests).toHaveLength(2);
+		await expect(actOnPrototype(db, post, 2, 'accept', 1)).rejects.toMatchObject({ status: 403 });
+		const room = (await actOnPrototype(db, post, 3, 'accept', 1))!;
+		await expect(roomFor(db, 2, room)).rejects.toMatchObject({ status: 404 });
+		expect(await actOnPrototype(db, post, 3, 'accept', 2)).toBe(room);
+		for (const user of [1, 2, 3]) expect((await roomFor(db, user, room)).group).toBe(true);
+	});
+
+	it('룸메이트 한 명을 수락하면 다른 신청은 마감하고 같은 신청을 재시도해도 방을 유지한다', async () => {
+		const post = prototypePosts.find(p => p.id === 'dorm-jayu')!;
+		for (const member of [1, 3]) await actOnPrototype(db, post, member, 'apply', 0);
+		const room = await actOnPrototype(db, post, 2, 'accept', 1);
+		expect(await actOnPrototype(db, post, 2, 'accept', 1)).toBe(room);
+		const state = await prototypeRequests(db, [post], 3);
+		expect(state.requests).toEqual([expect.objectContaining({ status: 'declined', room_id: null })]);
+		await expect(actOnPrototype(db, post, 2, 'accept', 3)).rejects.toMatchObject({ status: 409 });
+	});
+
+	it('인스타팅 포스트잇을 가져간 한 사람과 작성자만 같은 방을 본다', async () => {
+		const post = prototypePosts.find(p => p.id === 'note-exhibit')!;
+		const room = (await actOnPrototype(db, post, 1, 'take', 0))!;
+		expect(await actOnPrototype(db, post, 1, 'take', 0)).toBe(room);
+		await expect(actOnPrototype(db, post, 3, 'take', 0)).rejects.toMatchObject({ status: 409 });
+		expect((await prototypeRequests(db, [post], 2)).requests[0].room_id).toBe(room);
+		expect((await prototypeRequests(db, [post], 3)).requests).toHaveLength(0);
+		await expect(roomFor(db, 3, room)).rejects.toMatchObject({ status: 404 });
 	});
 
 	it('수락 재시도와 같은 두 사람의 다른 매칭을 구분하고 팀 합류는 기존 방을 재사용한다', async () => {

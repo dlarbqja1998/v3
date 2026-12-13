@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { chatSources } from '$lib/domain/chat';
+	import { communityFeatures, prototypeNames } from '$lib/domain/community-prototype';
 	import { onMount } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	import type { PageData } from './$types';
@@ -22,11 +23,17 @@
 
 <svelte:head><title>채팅 | 골라바유</title></svelte:head>
 <header class="chat-header">
-	<a href={data.demo ? '/chat/demo' : '/my'}>뒤로</a>
+	<a href={data.demo ? '/' : '/my'}>{data.demo ? '홈' : '뒤로'}</a>
 	<h1>채팅</h1>
 	<button disabled={refreshing} onclick={refresh}>{refreshing ? '갱신 중' : '새로고침'}</button>
 </header>
 <div class="chat-scroll">
+	{#if data.demo}
+		<div class="account">
+			<strong>테스트 계정 · {prototypeNames[data.user - 1]}</strong>
+			<a href="/chat/demo">계정 전환</a>
+		</div>
+	{/if}
 	{#each data.rooms as room (room.id)}
 		<a class="room" href={'/chat/' + room.id}>
 			<small>{chatSources[room.source]}</small>
@@ -39,10 +46,29 @@
 		<p class="empty">
 			아직 대화방이 없어요.<br /><small>매칭이 성립하면 이곳에서 대화를 시작할 수 있어요.</small>
 		</p>
+		{#if data.demo}
+			{#each communityFeatures as feature}
+				<a class="sample" href={'/chat/campus/' + feature.id}>{feature.name}</a>
+			{/each}
+			<a class="sample" href="/chat/demo">예시 채팅방 열기</a>
+		{/if}
 	{/each}
 </div>
 
 <style>
+	.account, .sample {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 48px;
+		border-bottom: 1px solid var(--color-brand-border);
+		font-size: 13px;
+	}
+	.account a {
+		color: var(--color-brand);
+		font-weight: 700;
+		padding: 14px 0 14px 16px;
+	}
 	.room {
 		display: grid;
 		gap: 3px;

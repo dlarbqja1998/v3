@@ -1571,6 +1571,9 @@
 						{#each communityFeatures as feature}
 							{@render homeShortcut(feature.name, feature.icon, '/chat/campus/' + feature.id, undefined, feature.id === 'roommate' ? '기숙사 룸메' : undefined)}
 						{/each}
+						{#if data.chatPrototype}
+							{@render homeShortcut('채팅', 'comment', '/chat')}
+						{/if}
 					{/if}
 				</nav>
 				{#if sheetDetent !== 'collapsed'}

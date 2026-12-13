@@ -76,7 +76,19 @@ describe('메인 첫 바텀시트', () => {
 		expect(body).toContain('href="/?view=cafeteria"');
 		expect(body).toContain('href="/?view=today"');
 		expect(body).toContain('href="/?outside=all"');
+		expect(body).not.toContain('href="/chat');
 		expect(body).not.toContain('data-bottom-navigation');
+	});
+
+	it('채팅 테스트가 가능한 홈에는 세 매칭 메뉴 옆에 채팅 목록도 노출한다', () => {
+		const { body } = render(HomePage, { props: { data: {
+			...data, communityPrototype: true, chatPrototype: true
+		} } as never });
+		const shortcuts = body.match(/<nav[^>]*data-lifestyle-shortcuts[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+		expect(shortcuts.match(/<a\s/g)).toHaveLength(8);
+		for (const path of ['/chat/campus/contest', '/chat/campus/instating', '/chat/campus/roommate', '/chat']) {
+			expect(shortcuts).toContain('href="' + path + '"');
+		}
 	});
 
 	it('하단 메뉴 제거 후에도 상단에서 마이페이지에 접근할 수 있다', () => {
