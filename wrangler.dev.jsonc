@@ -17,6 +17,10 @@
 		"AUTH_URL": "https://dev.golabau.com"
 	},
 	"triggers": { "crons": [] },
+	"durable_objects": {
+		"bindings": [{ "name": "CHAT_ROOMS", "class_name": "ChatRoomSignal" }]
+	},
+	"migrations": [{ "tag": "dev-chat-v1", "new_sqlite_classes": ["ChatRoomSignal"] }],
 	"kv_namespaces": [{ "binding": "GOLABAU_CACHE", "id": "f6c433b66a334d79a10e01293ca609b8" }],
 	"r2_buckets": [{ "binding": "EVENT_MEDIA", "bucket_name": "golabau-media-dev" }],
 	"ratelimits": [

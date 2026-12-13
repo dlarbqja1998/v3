@@ -20,6 +20,10 @@ if (
 	config.routes?.length !== 1 || config.routes[0].pattern !== 'dev.golabau.com' ||
 	config.routes[0].custom_domain !== true || config.assets?.run_worker_first !== true ||
 	config.triggers?.crons?.length !== 0 ||
+	config.durable_objects?.bindings?.length !== 1 ||
+	config.durable_objects.bindings[0].name !== 'CHAT_ROOMS' ||
+	config.durable_objects.bindings[0].class_name !== 'ChatRoomSignal' ||
+	config.durable_objects.bindings[0].script_name ||
 	config.vars?.APP_ENV !== 'development' || config.vars?.AUTH_URL !== 'https://dev.golabau.com' ||
 	config.kv_namespaces?.length !== 1 || !config.kv_namespaces[0].id ||
 	production.kv_namespaces.some((binding) => binding.id === config.kv_namespaces[0].id) ||
