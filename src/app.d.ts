@@ -6,7 +6,8 @@ declare global {
 		naver?: {
 			maps: {
 				Event: {
-					addListener: (target: unknown, eventName: string, listener: () => void) => unknown;
+					addListener(target: unknown, eventName: 'click', listener: (event: { coord: { lat(): number; lng(): number } }) => void): unknown;
+					addListener(target: unknown, eventName: string, listener: () => void): unknown;
 				};
 				LatLng: new (latitude: number, longitude: number) => unknown;
 				Map: new (element: HTMLElement, options: Record<string, unknown>) => {

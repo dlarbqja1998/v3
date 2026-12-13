@@ -7,7 +7,7 @@
 	let { data }: { data: PageData } = $props();
 	function backToMap() {
 		if (page.state.fromOutsideMap) window.history.back();
-		else void goto(`/?outside=${encodeURIComponent(data.restaurant.place.zoneId ?? 'all')}`);
+		else void goto('/?outside=all');
 	}
 </script>
 

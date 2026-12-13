@@ -9,7 +9,7 @@ const handlers = {
 };
 
 describe('학교 밖 장소 필터', () => {
-	it('상위 카테고리와 KU멤버십 필터를 제공한다', () => {
+	it('멤버십 가게의 종류를 선택할 수 있다', () => {
 		const { body } = render(OutsidePlaceFilters, {
 			props: {
 				selectedCategory: 'all',
@@ -23,7 +23,7 @@ describe('학교 밖 장소 필터', () => {
 		expect(body).toContain('음식점');
 		expect(body).toContain('카페');
 		expect(body).toContain('술집');
-		expect(body).toContain('aria-label="KU멤버십만 보기"');
+		expect(body).not.toContain('type="checkbox"');
 	});
 
 	it('음식점에서 선택한 음식 종류를 활성 필터칩에 표시한다', () => {

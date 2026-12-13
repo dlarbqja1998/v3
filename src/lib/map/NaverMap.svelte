@@ -7,7 +7,7 @@
 	import type { MapViewport } from './viewport-area';
 	import { createViewportSettler } from './viewport-settler';
 	import { createViewportAnchor } from './viewport-anchor';
-	import type { CampusCoordinate, CampusSpot } from '$lib/domain/campus-spots';
+	import type { CampusSpot } from '$lib/domain/campus-spots';
 	import { getStandaloneCampusEvents, type LocatedCampusEvent } from '$lib/domain/event-locations';
 	import { createCampusEventBadge } from './event-marker';
 	import {
@@ -32,11 +32,10 @@
 		loadNaverMapSdkWithRetry,
 		waitForRenderableMapSize
 	} from '$lib/map/naver-map-sdk';
-	import { getCampusPolygonStyle } from '$lib/map/campus-polygon';
+	import { findContainingZoneId } from '$lib/domain/facility-zone';
 	import { cancelMapMotion } from '$lib/map/map-motion';
 	import { createMapLayer } from '$lib/map/map-layer';
 	import { clusterOutsidePlaces, createCommercialZoneLabel, createOutsidePlaceMarker } from '$lib/map/outside-markers';
-	import { getCommercialPolygonStyle } from '$lib/map/commercial-polygon';
 	import {
 		getNaverLogoControlPosition,
 		watchNaverAttributionLogo
@@ -61,10 +60,8 @@
 		focusZoom?: number;
 		focusTargetRatio?: number;
 		campusSpots?: CampusSpot[];
-		campusAreaBoundary?: CampusCoordinate[];
 		activeCampusSpotId?: string;
 		focusCampusSpotId?: string;
-		showCampusBoundaries?: boolean;
 		onMarkerClick: (placeId: string) => void;
 		onCampusSpotClick?: (spotId: string) => void;
 		events?: (LocatedCampusEvent & { title: string })[];
@@ -99,10 +96,8 @@
 		focusZoom,
 		focusTargetRatio,
 		campusSpots = [],
-		campusAreaBoundary = [],
 		activeCampusSpotId = '',
 		focusCampusSpotId = '',
-		showCampusBoundaries = false,
 		onMarkerClick,
 		onCampusSpotClick,
 		events = [],
@@ -135,8 +130,6 @@
 	const outsideMarkerLayer = createMapLayer<any>(disposeMapObject);
 	const commercialLabelLayer = createMapLayer<any>(disposeMapObject);
 	let campusMarkers: any[] = [];
-	let campusPolygons: any[] = [];
-	let commercialPolygons: any[] = [];
 	let mapListeners: any[] = [];
 	let mapResizeObserver: ResizeObserver | null = null;
 	let windowResizeHandler: (() => void) | null = null;
@@ -160,7 +153,6 @@
 	let initializing = false;
 	let lastAreaKey = '';
 	let lastCampusKey = '';
-	let lastCommercialKey = '';
 	let mapZoom = $state(16);
 
 	const initialTarget = {
@@ -216,7 +208,6 @@
 		clearMarkers();
 		clearEventMarkers();
 		clearCampusSpots();
-		clearCommercialZones();
 		outsideMarkerLayer.clear();
 		commercialLabelLayer.clear();
 		map?.destroy?.();
@@ -227,7 +218,7 @@
 		if (!active || !isReady || !map) return;
 		syncMarkers(areaMode === 'outside' ? [] : places, activePlaceId);
 		syncEventMarkers(events, activeEventId);
-		syncCampusSpots(campusSpots, activeCampusSpotId, showCampusBoundaries, areaMode === 'campus' ? campusEventCounts : {});
+		syncCampusSpots(campusSpots, activeCampusSpotId, areaMode === 'campus' ? campusEventCounts : {});
 	});
 
 	$effect(() => {
@@ -266,7 +257,7 @@
 
 	$effect(() => {
 		if (!active || !isReady || !map) return;
-		syncOutsideMarkers(areaMode === 'outside' && selectedCommercialZoneId !== 'all' ? places : [], mapZoom);
+		syncOutsideMarkers(areaMode === 'outside' && (commercialZones.length === 0 || selectedCommercialZoneId !== 'all') ? places : [], mapZoom);
 		syncCommercialLabels(areaMode === 'outside' && selectedCommercialZoneId === 'all' ? commercialZones : []);
 	});
 
@@ -285,7 +276,6 @@
 
 	$effect(() => {
 		if (!active || !isReady || !map) return;
-		syncCommercialZones(areaMode, commercialZones, selectedCommercialZoneId);
 		if (festivalSelected) return;
 		if (!shouldFocusMapArea(activePlaceId, focusCampusSpotId, activeEventId)) return;
 		const areaKey = JSON.stringify([areaMode, selectedCommercialZoneId,
@@ -408,6 +398,11 @@
 		if (!naver || !map) return;
 
 		mapListeners = [
+			naver.maps.Event.addListener(map, 'click', ({ coord }) => {
+				if (!active || areaMode !== 'campus' || festivalSelected) return;
+				const spotId = findContainingZoneId({ latitude: coord.lat(), longitude: coord.lng() }, campusSpots);
+				if (spotId) onCampusSpotClick?.(spotId);
+			}),
 			naver.maps.Event.addListener(map, 'idle', () => {
 				keepMapInServiceArea();
 				// SDK의 확대 애니메이션 도중에는 마커 묶음을 다시 만들지 않는다.
@@ -575,35 +570,6 @@
 		}));
 	}
 
-	function syncCommercialZones(
-		nextAreaMode: MapAreaMode,
-		nextZones: CommercialZone[],
-		nextSelectedZoneId: string
-	) {
-		const boundary = nextAreaMode === 'campus'
-			? campusAreaBoundary
-			: nextZones.find(zone => zone.id === nextSelectedZoneId)?.boundary ?? [];
-		const key = JSON.stringify(boundary);
-		if (lastCommercialKey === key) return;
-		clearCommercialZones();
-		lastCommercialKey = key;
-		if (!map || boundary.length < 3) return;
-
-		const naver = window.naver;
-		if (!naver) return;
-
-		const polygon = new naver.maps.Polygon({
-			map,
-			paths: boundary.map(
-				({ latitude, longitude }) => new naver.maps.LatLng(latitude, longitude)
-			),
-			...getCommercialPolygonStyle(true),
-			clickable: false,
-			zIndex: 1
-		});
-		commercialPolygons.push(polygon);
-	}
-
 	function focusMapArea(
 		nextAreaMode: MapAreaMode,
 		nextZones: CommercialZone[],
@@ -622,6 +588,7 @@
 		}
 
 		if (nextSelectedZoneId === 'all') {
+			if (nextZones.length === 0) return;
 			map.setZoom(OUTSIDE_OVERVIEW_CAMERA.zoom);
 			map.setCenter(new naver.maps.LatLng(
 				OUTSIDE_OVERVIEW_CAMERA.latitude,
@@ -667,35 +634,19 @@
 	function syncCampusSpots(
 		nextCampusSpots: CampusSpot[],
 		nextActiveCampusSpotId: string,
-		shouldShowCampusBoundaries: boolean,
 		eventCounts: Record<string, number>
 	) {
-		const key = JSON.stringify([nextCampusSpots, nextActiveCampusSpotId, shouldShowCampusBoundaries, eventCounts]);
+		const key = JSON.stringify([nextCampusSpots, nextActiveCampusSpotId, eventCounts]);
 		if (lastCampusKey === key) return;
 		clearCampusSpots();
 		lastCampusKey = key;
-		if (!shouldShowCampusBoundaries && !Object.keys(eventCounts).length) return;
+		if (!nextActiveCampusSpotId && !Object.keys(eventCounts).length) return;
 
 		const naver = window.naver;
 		if (!naver) return;
-		const maps = naver.maps as any;
-
 		for (const spot of nextCampusSpots) {
 			const isActive = shouldShowCampusCenterMarker(nextActiveCampusSpotId, spot.id);
 			const count = eventCounts[spot.id] ?? 0;
-			if (shouldShowCampusBoundaries) {
-				const polygon = new maps.Polygon({
-					map,
-					paths: spot.boundary.map(
-						({ latitude, longitude }) => new naver.maps.LatLng(latitude, longitude)
-					),
-					...getCampusPolygonStyle(isActive),
-					zIndex: 3
-				});
-				naver.maps.Event.addListener(polygon, 'click', () => onCampusSpotClick?.(spot.id));
-				campusPolygons.push(polygon);
-			}
-
 			if (isActive || count > 0) {
 				const marker = new naver.maps.Marker({
 					position: new naver.maps.LatLng(spot.center.latitude, spot.center.longitude),
@@ -802,23 +753,11 @@
 	}
 
 	function clearCampusSpots() {
-		for (const polygon of campusPolygons) {
-			(window.naver?.maps.Event as any)?.clearInstanceListeners?.(polygon);
-			polygon.setMap(null);
-		}
 		for (const marker of campusMarkers) {
 			(window.naver?.maps.Event as any)?.clearInstanceListeners?.(marker);
 			marker.setMap(null);
 		}
-		campusPolygons = [];
 		campusMarkers = [];
-	}
-
-	function clearCommercialZones() {
-		for (const polygon of commercialPolygons) {
-			polygon.setMap(null);
-		}
-		commercialPolygons = [];
 	}
 
 	function clearMapListeners() {
@@ -915,8 +854,7 @@
 		filter: saturate(0.24) brightness(1.035);
 	}
 
-	.map-surface :global([data-outside-cluster]),
-	.map-surface :global(path[style*="stroke-dasharray"]) {
+	.map-surface :global([data-outside-cluster]) {
 		animation: map-layer-enter 160ms ease-out;
 	}
 
@@ -926,7 +864,6 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.map-surface :global([data-outside-cluster]),
-		.map-surface :global(path[style*="stroke-dasharray"]) { animation: none; }
+		.map-surface :global([data-outside-cluster]) { animation: none; }
 	}
 </style>

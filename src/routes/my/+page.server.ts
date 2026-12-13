@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		user: locals.user,
 		rows: buildMyPageRows(locals.user),
+		chatAvailable: Boolean(env.CHAT_HUB_URL && env.CHAT_HUB_SECRET),
 		appVersion: APP_VERSION,
 		unreadInquiryCount,
 		pendingEventCount

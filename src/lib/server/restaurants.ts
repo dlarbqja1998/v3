@@ -1,4 +1,4 @@
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, inArray } from 'drizzle-orm';
 import { createDb } from './db';
 import { createAsyncDataCache } from '$lib/cache/async-data-cache';
 import { places, placeCategories, zones, restaurantProfiles, placeMemberships } from './db/schema';
@@ -50,14 +50,14 @@ function toSummary(row:SummaryRow,memberships:Record<string,KuMembership>): Rest
 export async function readOutsideCatalog(databaseUrl:string, mode: RestaurantReadMode = 'public') {
 	if (!databaseUrl) return { restaurants: [] as RestaurantSummary[], memberships: {} as Record<string, KuMembership> };
 	const db=createDb(databaseUrl);
-	const [rows,memberships]=await Promise.all([
-		db.select(summarySelection).from(places).innerJoin(restaurantProfiles,eq(restaurantProfiles.placeId,places.id))
-			.innerJoin(placeCategories,eq(placeCategories.id,places.categoryId)).innerJoin(zones,eq(zones.id,places.zoneId))
-			.where(and(eq(places.scope,'outside'),eq(restaurantProfiles.catalogManaged,true),eq(restaurantProfiles.catalogStatus,'prepared'),
-				mode === 'public' ? eq(places.isVisible, true) : undefined)),
-		readKuMemberships(databaseUrl, undefined, mode)
-	]);
-	return {restaurants:rows.map(row=>toSummary(row,memberships)),memberships};
+	const memberships = await readKuMemberships(databaseUrl, undefined, mode);
+	const eligible = Object.keys(memberships);
+	if (!eligible.length) return { restaurants: [] as RestaurantSummary[], memberships };
+	const rows = await db.select(summarySelection).from(places).innerJoin(restaurantProfiles,eq(restaurantProfiles.placeId,places.id))
+		.innerJoin(placeCategories,eq(placeCategories.id,places.categoryId)).innerJoin(zones,eq(zones.id,places.zoneId))
+		.where(and(inArray(places.id, eligible), eq(places.scope,'outside'), eq(restaurantProfiles.catalogManaged,true),
+			eq(restaurantProfiles.catalogStatus,'prepared'), mode === 'public' ? eq(places.isVisible, true) : undefined));
+	return { restaurants: rows.map(row => toSummary(row,memberships)), memberships };
 }
 const detailCache = createAsyncDataCache<RestaurantDetail | null>(60_000, 128);
 export async function readRestaurantDetail(databaseUrl:string,id:string, mode: RestaurantReadMode = 'public'):Promise<RestaurantDetail|null> {
@@ -75,6 +75,6 @@ async function queryRestaurantDetail(databaseUrl:string,id:string, mode: Restaur
 		readKuMemberships(databaseUrl, id, mode)
 	]);
 	const row=rows[0];
-	return row ? {...toSummary(row,memberships),openingHours:row.openingHours as RestaurantOpeningHours|null,menus:row.menus as RestaurantMenu[],
+	return row && memberships[id] ? {...toSummary(row,memberships),openingHours:row.openingHours as RestaurantOpeningHours|null,menus:row.menus as RestaurantMenu[],
 		naverUrl:row.naverUrl,checkedOn:row.checkedOn?koreanDate(row.checkedOn):null} : null;
 }

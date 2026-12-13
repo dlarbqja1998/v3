@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-	DEFAULT_CAMPUS_BOUNDARIES_VISIBLE,
 	DEFAULT_HOME_CAMPUS_SPOT_ID,
 	DEFAULT_HOME_MAP_ZOOM,
 	getCampusSpotFocusCenter,
 	shouldShowCampusCenterMarker
 } from './campus-boundary-visibility';
 
-describe('캠퍼스 구역 기본 표시', () => {
-	it('홈에 처음 들어오면 건물과 구역 바운더리를 표시한다', () => {
-		expect(DEFAULT_CAMPUS_BOUNDARIES_VISIBLE).toBe(true);
-	});
-
+describe('캠퍼스 지도 기본 위치와 선택 표시', () => {
 	it('홈의 기본 지도는 학술정보원을 기준으로 연다', () => {
 		expect(DEFAULT_HOME_CAMPUS_SPOT_ID).toBe('building-학술정보원');
 	});

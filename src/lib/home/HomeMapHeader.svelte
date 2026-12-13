@@ -34,7 +34,7 @@
 	let selectedArea = $derived(
 		areaOptions.find((option) => option.id === selectedAreaId) ?? areaOptions[0]
 	);
-	let selectedAreaLabel = $derived(selectedArea?.name ?? '');
+	let selectedAreaLabel = $derived(selectedAreaId === 'outside-all' ? 'KU멤버십 가게' : selectedArea?.name ?? '');
 	let selectedAreaShortLabel = $derived(selectedArea?.shortName ?? selectedAreaLabel);
 	let searchLabel = $derived(selectedArea?.mode === 'outside' && outsideEnabled ? '음식점 검색' : '시설 검색');
 	let searchPlaceholder = $derived(

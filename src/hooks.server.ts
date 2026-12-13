@@ -2,6 +2,7 @@ import type { Handle } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { usesLocalHttpMapRequests } from '$lib/domain/map-security';
 import { isAllowedMutationOrigin } from '$lib/server/security';
+import { localDemo } from '$lib/server/chat/context';
 import { getUserBySessionToken, toSafeUser } from '$lib/server/user';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -77,7 +78,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.user = null;
 
 	const sessionToken = event.cookies.get('session_id');
-	if (sessionToken) {
+	const chatPath = event.url.pathname === '/chat' || event.url.pathname.startsWith('/chat/');
+	if (sessionToken && !(chatPath && localDemo(event.url))) {
 		const user = await getUserBySessionToken(sessionToken);
 		if (user) {
 			event.locals.user = toSafeUser(user);
@@ -102,7 +104,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const response = await resolve(event);
-	if (dev || sessionToken || path.startsWith('/admin') || path.startsWith('/my') || isAuthPath) {
+	if (dev || sessionToken || chatPath || path.startsWith('/admin') || path.startsWith('/my') || isAuthPath) {
 		response.headers.set('Cache-Control', 'private, no-store');
 	}
 	return withSecurityHeaders(response, isHttps, usesLocalHttpMapRequests(event.url, dev));

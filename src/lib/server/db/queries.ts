@@ -1,9 +1,9 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { CafeteriaPanelItem, CafeteriaSummary, Place, PlaceCategory, ShuttleSummary, WeeklyMenu, Zone } from '$lib/domain/places';
 import { cafeteriaPlaces } from '$lib/domain/cafeterias';
 import { buildCafeteriaPanelItems } from '$lib/domain/cafeteria-panel';
 import type { CommercialCoordinate, CommercialZone } from '$lib/domain/commercial-zones';
-import { categories, nextShuttle, places as seedPlaces, todayCafeteria, zones as seedZones } from '$lib/domain/seed';
+import { categories, nextShuttle, places as seedPlaces, todayCafeteria } from '$lib/domain/seed';
 import { createDb } from './index';
 import {
 	cafeteriaMenus,
@@ -32,17 +32,12 @@ export async function getHomeData(databaseUrl?: string, weeklyMenu: WeeklyMenu |
 
 	try {
 		const db = createDb(databaseUrl);
-		const [dbCategories, dbZones, dbPlaces, dbCafeteria, dbShuttle] = await Promise.all([
+		const [dbCategories, dbPlaces, dbCafeteria, dbShuttle] = await Promise.all([
 			db
 				.select()
 				.from(placeCategories)
 				.where(eq(placeCategories.isVisible, true))
 				.orderBy(asc(placeCategories.displayOrder)),
-			db
-				.select()
-				.from(zones)
-				.where(eq(zones.isVisible, true))
-				.orderBy(asc(zones.displayOrder)),
 			db
 				.select({
 					id: places.id,
@@ -65,7 +60,7 @@ export async function getHomeData(databaseUrl?: string, weeklyMenu: WeeklyMenu |
 				.from(places)
 				.innerJoin(placeCategories, eq(places.categoryId, placeCategories.id))
 				.leftJoin(zones, eq(places.zoneId, zones.id))
-				.where(eq(places.isVisible, true))
+				.where(and(eq(places.isVisible, true), eq(places.scope, 'campus')))
 				.orderBy(asc(places.displayPriority)),
 			db
 				.select({
@@ -114,14 +109,8 @@ export async function getHomeData(databaseUrl?: string, weeklyMenu: WeeklyMenu |
 						departureTime: formatDepartureTime(dbShuttle[0].departureTime)
 					}
 				: nextShuttle,
-			zones: dbZones.map((zone) => ({
-				id: zone.slug,
-				name: zone.name,
-				slug: zone.slug,
-				centerLatitude: zone.centerLatitude,
-				centerLongitude: zone.centerLongitude
-			})),
-			commercialZones: dbZones.map(toCommercialZone)
+			zones: [],
+			commercialZones: []
 		};
 	} catch (error) {
 		console.error('Neon 데이터를 불러오지 못해 seed 데이터로 대체합니다.', error);
@@ -150,10 +139,10 @@ function getSeedHomeData(weeklyMenu: WeeklyMenu | null): HomeData {
 	return {
 		cafeterias: buildCafeteriaPanelItems(weeklyMenu),
 		categories,
-		places: appendCafeteriaPlaces(seedPlaces.filter((place) => place.id !== 'place-3')),
+		places: appendCafeteriaPlaces(seedPlaces.filter((place) => place.scope === 'campus' && place.id !== 'place-3')),
 		todayCafeteria,
 		nextShuttle,
-		zones: seedZones,
+		zones: [],
 		commercialZones: []
 	};
 }

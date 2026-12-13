@@ -5,6 +5,9 @@ import { cloudflareAdapterWithCafeteriaSchedule } from './scripts/cafeteria-sche
 
 export default defineConfig({
 	server: {
+		proxy: process.env.CHAT_LOCAL_DEMO === '1' && process.env.CHAT_HUB_URL
+			? { '/chat/socket/': { target: process.env.CHAT_HUB_URL, ws: true } }
+			: undefined,
 		host: '0.0.0.0',
 		allowedHosts: [
 			'softball-shows-selecting-doors.trycloudflare.com',

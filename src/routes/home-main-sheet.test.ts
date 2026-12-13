@@ -57,6 +57,17 @@ describe('메인 첫 바텀시트', () => {
 		expect(body).toContain('height: 104px;');
 	});
 
+	it('접힌 홈 시트 하나에 생활·멤버십·학생 매칭 바로가기를 함께 표시한다', () => {
+		const { body } = render(HomePage, { props: { data: { ...data, communityPrototype: true } } as never });
+		expect(body).toContain('height: 152px;');
+		const shortcuts = body.match(/<nav[^>]*data-lifestyle-shortcuts[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+		expect(shortcuts.match(/<a\s/g)).toHaveLength(7);
+		for (const path of ['/?view=shuttle', '/?view=cafeteria', '/?view=today', '/?outside=all', '/chat/campus/contest', '/chat/campus/instating', '/chat/campus/roommate']) {
+			expect(shortcuts).toContain('href="' + path + '"');
+		}
+		expect(body.match(/href="\/\?outside=all"/g)).toHaveLength(1);
+	});
+
 	it('하단 네비게이션 대신 기본 시트에서 생활 기능을 연다', () => {
 		const { body } = render(HomePage, { props: { data } as never });
 
@@ -64,6 +75,7 @@ describe('메인 첫 바텀시트', () => {
 		expect(body).toContain('href="/?view=shuttle"');
 		expect(body).toContain('href="/?view=cafeteria"');
 		expect(body).toContain('href="/?view=today"');
+		expect(body).toContain('href="/?outside=all"');
 		expect(body).not.toContain('data-bottom-navigation');
 	});
 

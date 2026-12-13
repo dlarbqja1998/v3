@@ -6,6 +6,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	serial,
 	text,
 	time,
@@ -63,6 +64,36 @@ export const userSessions = pgTable(
 		index('user_sessions_expires_idx').on(table.expiresAt)
 	]
 );
+
+export const chatRooms = pgTable('chat_rooms', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	source: text('source').notNull(),
+	sourceKey: text('source_key').notNull(),
+	title: text('title').notNull(),
+	isGroup: boolean('is_group').default(false).notNull(),
+	sequence: integer('sequence').default(0).notNull(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+}, (t) => [uniqueIndex('chat_rooms_source_key').on(t.source, t.sourceKey)]);
+
+export const chatMembers = pgTable('chat_members', {
+	roomId: uuid('room_id').notNull().references(() => chatRooms.id, { onDelete: 'cascade' }),
+	userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+	readThrough: integer('read_through').default(0).notNull()
+}, (t) => [primaryKey({ columns: [t.roomId, t.userId] }), index('chat_members_user').on(t.userId)]);
+
+export const chatMessages = pgTable('chat_messages', {
+	roomId: uuid('room_id').notNull().references(() => chatRooms.id, { onDelete: 'cascade' }),
+	sequence: integer('sequence').notNull(),
+	senderId: integer('sender_id').references(() => users.id, { onDelete: 'set null' }),
+	clientId: uuid('client_id').notNull(),
+	body: text('body').notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+}, (t) => [primaryKey({ columns: [t.roomId, t.sequence] }), uniqueIndex('chat_messages_retry').on(t.roomId, t.senderId, t.clientId)]);
+
+export const chatBlocks = pgTable('chat_blocks', {
+	userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+	blockedId: integer('blocked_id').notNull().references(() => users.id, { onDelete: 'cascade' })
+}, (t) => [primaryKey({ columns: [t.userId, t.blockedId] })]);
 
 export const notices = pgTable(
 	'notices',

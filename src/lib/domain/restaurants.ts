@@ -8,6 +8,7 @@ export type KuMembership = {
 	checkedOn: string; status: 'active' | 'ended'; validFrom: string | null; validThrough: string | null;
 };
 export type OutsideDirectoryView = {
+	fromHomeShortcut?: boolean;
 	zone: string; category: OutsidePlaceCategory; cuisine: OutsideCuisine; query: string;
 	membershipOnly: boolean; expanded?: boolean; scrollTop?: number; clusterPlaceIds?: string[]; focusPlaceId?: string;
 };
@@ -23,7 +24,7 @@ export const EMPTY_OUTSIDE_VIEW: OutsideDirectoryView = {
 	zone: 'all', category: 'all', cuisine: 'all', query: '', membershipOnly: false
 };
 export function getRestaurantMapHref(restaurant: RestaurantSummary) {
-	return `/?outside=${encodeURIComponent(restaurant.place.zoneId ?? 'all')}&restaurant=${encodeURIComponent(restaurant.place.id)}`;
+	return `/?outside=all&restaurant=${encodeURIComponent(restaurant.place.id)}`;
 }
 const koreanDateFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'

@@ -105,6 +105,7 @@ export async function load({ platform, locals, url }) {
 
 	return {
 		...homeData,
+		communityPrototype: dev,
 		outsideRestaurants: outsideCatalog.restaurants,
 		initialOutsideZone: url.searchParams.get('outside'),
 		initialOutsidePlaceId: url.searchParams.get('restaurant'),

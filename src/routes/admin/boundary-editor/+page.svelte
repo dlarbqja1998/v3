@@ -314,7 +314,7 @@
 				<div>
 					<h2 class="m-0 text-[16px] font-bold">캠퍼스 전체 경계</h2>
 					<p class="m-0 mt-2 text-[13px] leading-5 text-brand-muted">
-						{data.campusAreaIsDraft ? '건물과 야외 공간을 감싼 자동 초안이에요. 실제 범위에 맞게 점을 조정해 주세요.' : '저장한 경계가 지도 점선과 교내 구역 전환에 적용돼요.'}
+						{data.campusAreaIsDraft ? '건물과 야외 공간을 감싼 자동 초안이에요. 실제 범위에 맞게 점을 조정해 주세요.' : '점을 옮겨 저장된 캠퍼스 경계를 수정할 수 있어요.'}
 					</p>
 				</div>
 			{:else if editorMode === 'campus'}

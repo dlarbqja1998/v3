@@ -1,4 +1,3 @@
-export const DEFAULT_CAMPUS_BOUNDARIES_VISIBLE = true;
 export const DEFAULT_HOME_CAMPUS_SPOT_ID = 'building-학술정보원';
 export const DEFAULT_HOME_MAP_ZOOM = 16;
 const DEFAULT_HOME_LONGITUDE_OFFSET = -0.00025;

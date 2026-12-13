@@ -13,15 +13,15 @@
 	import MapBottomSheet from '$lib/lifestyle/MapBottomSheet.svelte';
 	import LifestyleContent from '$lib/lifestyle/LifestyleContent.svelte';
 	import { lifestyleItems, getLifestyleUrl, readLifestyleView, withoutLifestyle, type LifestyleView } from '$lib/lifestyle/navigation';
+	import { communityFeatures } from '$lib/domain/community-prototype';
 	import FacilityFilterChips from '$lib/home/FacilityFilterChips.svelte';
 	import CampusFacilityPanel from '$lib/home/CampusFacilityPanel.svelte';
-	import AppIcon from '$lib/icon/AppIcon.svelte';
+	import AppIcon, { type AppIconName } from '$lib/icon/AppIcon.svelte';
 	import BuildingEvents from '$lib/events/BuildingEvents.svelte';
 	import { getPublicCampusEvents } from '$lib/domain/campus-events';
 	import { getCampusEventSpots, groupCampusEventsBySpot } from '$lib/domain/event-locations';
 	import { filterCampusFacilities, getCampusFacilityMarkers, normalizeBuildingName, type CampusDirectoryView } from '$lib/domain/campus-facilities';
 	import HomeMapHeader from '$lib/home/HomeMapHeader.svelte';
-	import OutsidePlaceFilters from '$lib/home/OutsidePlaceFilters.svelte';
 	import RestaurantList from '$lib/restaurant/RestaurantList.svelte';
 	import RestaurantDetailView from '$lib/restaurant/RestaurantDetail.svelte';
 	import { EMPTY_OUTSIDE_VIEW, filterRestaurants, getRestaurantMapHref, type OutsideDirectoryView, type RestaurantSummary } from '$lib/domain/restaurants';
@@ -31,7 +31,6 @@
 		getVisibleFacilityPlaces
 	} from '$lib/home/facility-discovery';
 	import {
-		getHomeMapResetState,
 		getShuttlePanelInitialDetent,
 		type ShuttlePanelOpenSource
 	} from '$lib/home/home-map-state';
@@ -40,12 +39,7 @@
 		CAMPUS_AREA_ID,
 		type MapAreaMode
 	} from '$lib/domain/commercial-zones';
-	import type {
-		OutsideCuisine,
-		OutsidePlaceCategory
-	} from '$lib/domain/outside-place-filters';
 	import {
-		DEFAULT_CAMPUS_BOUNDARIES_VISIBLE,
 		DEFAULT_HOME_CAMPUS_SPOT_ID,
 		DEFAULT_HOME_MAP_ZOOM
 	} from '$lib/domain/campus-boundary-visibility';
@@ -65,11 +59,9 @@
 	import { track } from '$lib/analytics/posthog.client';
 	import { createSearchTracker } from '$lib/analytics/search-tracker';
 	import { isWeatherSnapshot, type WeatherSnapshot } from '$lib/domain/weather';
-	import { getCampusSpotPanelPresentation, type CampusCoordinate, type CampusSpot } from '$lib/domain/campus-spots';
+	import { getCampusSpotPanelPresentation, type CampusSpot } from '$lib/domain/campus-spots';
 	import { getAvailableMapMarkerTargetRatio, getPlaceFocusZoom } from '$lib/map/focus';
 	import HomeMap from '$lib/map/HomeMap.svelte';
-	import { resolveViewportArea, type MapViewport } from '$lib/map/viewport-area';
-	import { getCampusAreaBoundary } from '$lib/map/campus-area-boundary';
 	import { HOME_MAP_SESSION, type HomeMapSession } from '$lib/map/home-map-session.svelte';
 	import WeatherWidget from '$lib/weather/WeatherWidget.svelte';
 	import ShuttleCountdown from '$lib/shuttle/ShuttleCountdown.svelte';
@@ -213,11 +205,6 @@
 
 	let selectedZone = $state('all');
 	let areaMode = $state<MapAreaMode>('campus');
-	let selectedMapAreaId = $state(CAMPUS_AREA_ID);
-	let mapAreaFollowsViewport = $state(false);
-	let selectedCommercialZoneId = $state('all');
-	let selectedOutsideCategory = $state<OutsidePlaceCategory>('all');
-	let selectedOutsideCuisine = $state<OutsideCuisine>('all');
 	let selectedCategory = $state('all');
 	let selectedFacilityCategory = $state('all');
 	let facilitySearchOpen = $state(false);
@@ -228,10 +215,7 @@
 	let activeCampusSpotId = $state('');
 	let focusCampusSpotId = $state(mapSession?.hasAttached ? '' : DEFAULT_HOME_CAMPUS_SPOT_ID);
 	let homeFocusRequestId = $state(0);
-	let showCampusBoundaries = $state(DEFAULT_CAMPUS_BOUNDARIES_VISIBLE);
 	let campusSpots = $state<CampusSpot[]>([]);
-	let savedCampusAreaBoundary = $state<CampusCoordinate[]>([]);
-	const campusAreaBoundary = $derived(savedCampusAreaBoundary.length >= 3 ? savedCampusAreaBoundary : getCampusAreaBoundary(campusSpots));
 	let campusSpotsLoading = $state(false);
 	let campusSpotsError = $state('');
 	let campusSpotsRequest: Promise<void> | null = null;
@@ -262,7 +246,8 @@
 	let mapControlsElement = $state<HTMLDivElement>();
 	let mapControlsHeight = $state(108);
 	let sheetDetent = $state<BottomSheetDetent>('collapsed');
-	let sheetHeight = $state(COLLAPSED_HEIGHT);
+	const prototypeRowHeight = 48;
+	let sheetHeight = $state(COLLAPSED_HEIGHT + (untrack(() => data.communityPrototype) ? prototypeRowHeight : 0));
 	let mapViewportHeight = $state(844);
 	let bottomNavigationHeight = $state(0);
 	let weatherWidgetBottom = $state(getWeatherWidgetBottomOffset(844, 73, WEATHER_WIDGET_GAP));
@@ -299,7 +284,7 @@
 	const facilityPlaces = $derived(
 		getVisibleFacilityPlaces(data.places, {
 			scope: areaMode,
-			zoneId: areaMode === 'outside' ? selectedCommercialZoneId : 'all',
+			zoneId: 'all',
 			categorySlug: selectedFacilityCategory,
 			query: facilitySearchQuery
 		})
@@ -347,7 +332,6 @@
 				selectedFacilityCategory = view.category ?? 'all';
 				facilitySearchQuery = view.query;
 				hasSelectedPinFilter = true;
-				showCampusBoundaries = true;
 				focusCampusSpotId = '';
 				activeCampusSpotId = campusSpots.find((spot) => normalizeBuildingName(spot.name) === view.building)?.id ?? '';
 				if (!previousDirectory || view.facilityId !== previousDirectory.facilityId) {
@@ -367,46 +351,31 @@
 	const outsideCategory = $derived(outsideDirectory?.category ?? 'all');
 	const outsideCuisine = $derived(outsideDirectory?.cuisine ?? 'all');
 	const outsideQuery = $derived(outsideDirectory?.query ?? '');
-	const outsideMembershipOnly = $derived(outsideDirectory?.membershipOnly ?? false);
-	// 구역만 바뀌면 전체 가게의 분류·정렬은 재사용하고 구역 필터만 적용한다.
-	const outsideFilteredRestaurants = $derived(filterRestaurants(data.outsideRestaurants ?? [], {
-		zone: 'all', category: outsideCategory, cuisine: outsideCuisine,
-		query: outsideQuery, membershipOnly: outsideMembershipOnly
-	}));
-	const outsideMapResults = $derived(outsideDirectory?.zone && outsideDirectory.zone !== 'all'
-		? outsideFilteredRestaurants.filter(restaurant => restaurant.place.zoneId === outsideDirectory.zone)
-		: outsideFilteredRestaurants);
+	const outsideMapResults = $derived(outsideDirectory ? filterRestaurants(data.outsideRestaurants ?? [], {
+		zone: 'all', category: outsideCategory, cuisine: outsideCuisine, query: outsideQuery, membershipOnly: true
+	}) : []);
 	const outsideResults = $derived(outsideDirectory?.clusterPlaceIds
 		? outsideMapResults.filter(restaurant => outsideDirectory.clusterPlaceIds!.includes(restaurant.place.id))
 		: outsideMapResults);
-	const outsideZoneCounts = $derived.by(() => {
-		const counts: Record<string, number> = {};
-		for (const restaurant of outsideFilteredRestaurants) {
-			if (restaurant.place.zoneId) counts[restaurant.place.zoneId] = (counts[restaurant.place.zoneId] ?? 0) + 1;
-		}
-		return counts;
-	});
-	const outsideZoneName = $derived(data.commercialZones.find(zone=>zone.id===outsideDirectory?.zone)?.name??'교외 전체');
 	let previousOutside: OutsideDirectoryView | undefined;
 	$effect(()=>{
 		const view=outsideDirectory;
 		untrack(()=>{
 			if(view){
-				sheetMode='outside';areaMode='outside';selectedCommercialZoneId=view.zone;
-				selectedMapAreaId=view.zone==='all'?'outside-all':view.zone;
-				selectedOutsideCategory=view.category;selectedOutsideCuisine=view.cuisine;facilitySearchQuery=view.query;
-				activePlaceId='';activeCampusSpotId='';focusCampusSpotId='';showCampusBoundaries=false;
-				if(!mapAreaFollowsViewport && (!previousOutside||previousOutside.zone!==view.zone)) setSheetDetent(view.expanded?'expanded':view.zone==='all'?'collapsed':'medium');
-			}else if(previousOutside&&sheetMode==='outside'){resetHomeMapArea();closePanel();}
+				sheetMode='outside';areaMode='outside';
+				facilitySearchQuery=view.query;
+				activePlaceId='';activeCampusSpotId='';focusCampusSpotId='';
+				if (!previousOutside) setSheetDetent(view.expanded ? 'expanded' : 'medium');
+			}else if(previousOutside&&sheetMode==='outside'){closePanel();}
 			previousOutside=view;
 		});
 	});
 
 	const mapPlaces = $derived(
 		sheetMode === 'outside'
-			? outsideDirectory?.zone === 'all' ? [] : outsideMapResults.map(restaurant => restaurant.place)
+			? outsideMapResults.map(restaurant => restaurant.place)
 			: addAlwaysVisibleShuttleStops(
-			sheetMode === 'pin' || sheetMode === 'shuttle'
+			sheetMode === 'home' || sheetMode === 'pin' || sheetMode === 'shuttle'
 				? []
 				: sheetMode === 'campus-facility'
 					? directoryMarkers
@@ -477,9 +446,9 @@
 		if(initialOutsideOpened||!data.outsideRestaurants||!data.initialOutsideZone||page.state.outsideDirectory)return;
 		initialOutsideOpened=true;
 		await navigation.complete;
-		const zone=data.commercialZones.some(zone=>zone.id===data.initialOutsideZone)?data.initialOutsideZone:'all';
 		const target = data.outsideRestaurants.find(restaurant => restaurant.place.id === data.initialOutsidePlaceId);
-		openOutsideDirectory({zone: target?.place.zoneId ?? zone, clusterPlaceIds: target ? [target.place.id] : undefined, focusPlaceId: target?.place.id});
+		if (!target && data.initialOutsideZone !== 'all') return;
+		openOutsideDirectory({ clusterPlaceIds: target ? [target.place.id] : undefined, focusPlaceId: target?.place.id});
 		if (target) homeFocusRequestId += 1;
 	});
 	afterNavigate(async (navigation) => {
@@ -494,7 +463,7 @@
 		const weatherAbortController = new AbortController();
 		void loadWeather(weatherAbortController.signal);
 
-		if (showCampusBoundaries || data.outsideRestaurants) void loadCampusSpots();
+		void loadCampusSpots();
 
 		if (data.initialFestival) {
 			openFestivalPanel();
@@ -616,7 +585,6 @@
 		selectedZone = 'all';
 		selectedCategory = 'all';
 		activePlaceId = '';
-		showCampusBoundaries = true;
 		activeCampusSpotId = '';
 		focusCampusSpotId = '';
 		void loadCampusSpots();
@@ -669,7 +637,6 @@
 		if (eventId && eventId === visibleFestival?.eventId) { openFestivalPanel(source); return; }
 		clearCampusDirectory();
 		areaMode = 'campus';
-		showCampusBoundaries = true;
 		void loadCampusSpots();
 		track(analyticsEvents.openToday, {
 			source,
@@ -714,7 +681,6 @@
 		activeEventId = '';
 		activeCampusSpotId = '';
 		focusCampusSpotId = '';
-		showCampusBoundaries = false;
 		setSheetDetent('medium');
 		homeFocusRequestId += 1;
 	}
@@ -754,14 +720,19 @@
 
 	function openOutsideDirectory(change: Partial<OutsideDirectoryView>={}){
 		if(!data.outsideRestaurants)return;
-		mapAreaFollowsViewport = false;
+		facilitySearchOpen = false;
 		const hadView=Boolean(outsideDirectory);
 		const view={...(outsideDirectory??EMPTY_OUTSIDE_VIEW),...change};
-		if (change.zone && change.zone !== outsideDirectory?.zone && !change.focusPlaceId) view.focusPlaceId = undefined;
+		view.zone = 'all';
+		view.membershipOnly = true;
 		clearCampusDirectory();
 		sheetMode='outside';
 		if(hadView)replaceState('',{...page.state,outsideDirectory:view});
-		else pushState('',{...page.state,outsideDirectory:view});
+		else pushState(view.fromHomeShortcut ? '/?outside=all' : '',{...page.state,outsideDirectory:view});
+	}
+	function closeOutsideDirectory() {
+		if (outsideDirectory?.fromHomeShortcut) window.history.back();
+		else closePanel();
 	}
 	function changeOutsideDirectory(change:Partial<OutsideDirectoryView>){
 		if(!outsideDirectory)return;
@@ -772,25 +743,22 @@
 		if (change.cuisine !== undefined && change.cuisine !== outsideDirectory.cuisine) {
 			track(analyticsEvents.selectCuisine, { cuisine: change.cuisine, area_mode: 'outside' });
 		}
-		if (change.membershipOnly !== undefined && change.membershipOnly !== outsideDirectory.membershipOnly) {
-			track(analyticsEvents.toggleMembershipFilter, { membership_only: change.membershipOnly, area_mode: 'outside' });
-		}
-		replaceState('',{...page.state,outsideDirectory:{...outsideDirectory,clusterPlaceIds:undefined,focusPlaceId:undefined,...change,scrollTop:0}});
+		replaceState('',{...page.state,outsideDirectory:{...outsideDirectory,clusterPlaceIds:undefined,focusPlaceId:undefined,...change,zone:'all',membershipOnly:true,scrollTop:0}});
 		setSheetDetent('medium');
 	}
 	function openRestaurant(id: string, scrollTop = 0, source = 'restaurant_list') {
 		const view = outsideDirectory;
 		const preview = data.outsideRestaurants?.find(restaurant => restaurant.place.id === id);
-		if (!view || !preview) return;
+		if (!preview) return;
 		searchTracker.flush();
 		const properties = { place_id: id, place_name: preview.place.name, category_slug: preview.place.categorySlug,
-			area_mode: 'outside', source, has_search_query: Boolean(view.query.trim()),
+			area_mode: 'outside', source, has_search_query: Boolean(view?.query.trim()),
 			result_position: outsideResults.findIndex((item) => item.place.id === id) + 1 };
-		if (view.query.trim() && source === 'restaurant_list') track(analyticsEvents.searchResultSelected, properties);
+		if (view?.query.trim() && source === 'restaurant_list') track(analyticsEvents.searchResultSelected, properties);
 		track(analyticsEvents.openPlaceSheet, properties);
 		restaurantReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		restaurantLoadError = '';
-		replaceState('', { ...page.state, outsideDirectory: { ...view, scrollTop, expanded: sheetDetent === 'expanded' } });
+		if (view) replaceState('', { ...page.state, outsideDirectory: { ...view, scrollTop, expanded: sheetDetent === 'expanded' } });
 		const detail = restaurantCache.peek(id);
 		// 요청을 기다리지 않고 이미 가진 기본 정보로 상세를 연다. 조회는 위 효과에서 이어 간다.
 		pushState(`/restaurants/${id}`, { ...page.state, fromOutsideMap: true, restaurantDetail: detail, restaurantPreview: detail ? undefined : preview });
@@ -802,7 +770,7 @@
 	function showRestaurantOnMap(restaurant: RestaurantSummary) {
 		replaceState(getRestaurantMapHref(restaurant), {
 			...page.state, restaurantDetail: undefined, restaurantPreview: undefined, fromOutsideMap: false,
-			outsideDirectory: { ...EMPTY_OUTSIDE_VIEW, zone: restaurant.place.zoneId ?? 'all', clusterPlaceIds: [restaurant.place.id], focusPlaceId: restaurant.place.id }
+			outsideDirectory: { ...EMPTY_OUTSIDE_VIEW, membershipOnly: true, clusterPlaceIds: [restaurant.place.id], focusPlaceId: restaurant.place.id }
 		});
 		setSheetDetent('medium');
 		homeFocusRequestId += 1;
@@ -890,12 +858,11 @@
 		try {
 			const response = await fetch('/api/map/campus-spots');
 			if (!response.ok) throw new Error('campus spots request failed');
-			const payload = (await response.json()) as { spots?: CampusSpot[]; campusAreaBoundary?: CampusCoordinate[] };
+			const payload = (await response.json()) as { spots?: CampusSpot[] };
 			campusSpots = Array.isArray(payload.spots) ? payload.spots : [];
-			savedCampusAreaBoundary = Array.isArray(payload.campusAreaBoundary) ? payload.campusAreaBoundary : [];
 			if (campusSpots.length === 0) throw new Error('empty campus spots');
 		} catch {
-			campusSpotsError = '캠퍼스 구역 정보를 불러오지 못했습니다.';
+			campusSpotsError = '캠퍼스 장소 정보를 불러오지 못했습니다.';
 		} finally {
 			campusSpotsLoading = false;
 			campusSpotsRequest = null;
@@ -908,6 +875,12 @@
 		searchTracker.flush();
 		searchTracker.cancel();
 		clearCampusDirectory();
+		if (page.url.searchParams.has('outside')) {
+			const homeUrl = new URL(page.url);
+			homeUrl.searchParams.delete('outside');
+			homeUrl.searchParams.delete('restaurant');
+			replaceState(homeUrl, page.state);
+		}
 		if (sheetMode === 'festival') replaceState('/', { ...page.state, festivalBooth: undefined });
 		if (sheetMode === 'place') {
 			void goto('/');
@@ -915,6 +888,7 @@
 		}
 
 		sheetMode = 'home';
+		areaMode = 'campus';
 		setSheetDetent('collapsed');
 		homeFocusRequestId += 1;
 		hasSelectedPinFilter = false;
@@ -945,7 +919,7 @@
 
 	function handleMarkerClick(placeId: string) {
 		track(analyticsEvents.clickPlaceMarker, { place_id: placeId, sheet_mode: sheetMode, area_mode: areaMode });
-		if(sheetMode==='outside'&&outsideMapResults.some(restaurant=>restaurant.place.id===placeId)){
+		if (sheetMode === 'outside' && outsideMapResults.some(restaurant => restaurant.place.id === placeId)) {
 			openRestaurant(placeId, 0, 'home_map_marker');return;
 		}
 		if (sheetMode === 'campus-facility' && data.campusFacilities?.some((facility) => facility.id === placeId)) {
@@ -1019,7 +993,6 @@
 		focusCampusSpotId = spotId;
 		sheetMode = 'pin';
 		setSheetDetent(getCampusSpotPanelPresentation(selectedSpot).detent);
-		showCampusBoundaries = true;
 	}
 
 	// 상세 화면에서 뒤로 돌아오면 선택한 건물·행사와 시트 높이를 복원한다.
@@ -1030,61 +1003,6 @@
 			else if (state.eventId) { openEventPanel(state.eventId); setSheetDetent(state.detent); }
 		}
 	};
-
-	function toggleCampusBoundaries() {
-		showCampusBoundaries = !showCampusBoundaries;
-		activeCampusSpotId = '';
-		focusCampusSpotId = showCampusBoundaries ? DEFAULT_HOME_CAMPUS_SPOT_ID : '';
-	}
-
-	function followMapViewport(viewport: MapViewport) {
-		if (lifestyleView) return;
-		if (!data.outsideRestaurants || shownRestaurant) return;
-		const areaId = resolveViewportArea(viewport, data.commercialZones, campusSpots, selectedMapAreaId,
-			savedCampusAreaBoundary.length >= 3 ? savedCampusAreaBoundary : undefined);
-		// 지도 이동으로 구역이 바뀌어도 저장된 첫 진입 구도를 다시 적용하지 않는다.
-		mapAreaFollowsViewport = true;
-		focusCampusSpotId = '';
-		if (areaId === selectedMapAreaId) return;
-		selectedMapAreaId = areaId;
-		facilitySearchOpen = false;
-		activePlaceId = '';
-		activeEventId = '';
-		activeCampusSpotId = '';
-		hasSelectedPinFilter = false;
-		if (areaId === CAMPUS_AREA_ID) {
-			sheetMode = 'home';
-			areaMode = 'campus';
-			selectedCommercialZoneId = 'all';
-			selectedFacilityCategory = 'all';
-			facilitySearchQuery = '';
-			showCampusBoundaries = true;
-			clearCampusDirectory();
-			void loadCampusSpots();
-			return;
-		}
-		const zone = areaId === 'outside-all' ? 'all' : areaId;
-		sheetMode = 'outside';
-		areaMode = 'outside';
-		selectedCommercialZoneId = zone;
-		showCampusBoundaries = false;
-		// 지도를 끌 때마다 뒤로 가기 기록을 쌓거나 시트를 다시 펼치지 않는다.
-		replaceState('', { ...page.state, campusDirectory: undefined, outsideDirectory: {
-			...(outsideDirectory ?? EMPTY_OUTSIDE_VIEW), zone,
-			clusterPlaceIds: undefined, focusPlaceId: undefined, scrollTop: 0,
-			expanded: sheetDetent === 'expanded'
-		} });
-	}
-
-	function resetHomeMapArea() {
-		mapAreaFollowsViewport = false;
-		const resetState = getHomeMapResetState();
-		selectedMapAreaId = resetState.selectedMapAreaId;
-		areaMode = resetState.areaMode;
-		selectedCommercialZoneId = resetState.selectedCommercialZoneId;
-		selectedOutsideCategory = resetState.selectedOutsideCategory;
-		selectedOutsideCuisine = resetState.selectedOutsideCuisine;
-	}
 
 	function selectCafeteria(index: number) {
 		const cafeteria = data.cafeterias[index];
@@ -1173,7 +1091,7 @@
 		const navigationHeight = 0;
 		const safeBottom = appShellElement ? parseFloat(getComputedStyle(appShellElement).getPropertyValue('--home-safe-bottom')) || 0 : 0;
 		const sheetHeights = getBottomSheetHeights(viewportHeight, navigationHeight);
-		sheetHeights.collapsed = Math.min(viewportHeight, sheetHeights.collapsed + safeBottom);
+		sheetHeights.collapsed = Math.min(viewportHeight, sheetHeights.collapsed + (sheetMode === 'home' && data.communityPrototype ? prototypeRowHeight : 0) + safeBottom);
 		// 날짜·세션 탭 아래 첫 부스까지 한 번에 보이도록 축제 중간 높이를 확보한다.
 		if (sheetMode === 'festival') sheetHeights.medium = Math.min(sheetHeights.expanded, Math.max(sheetHeights.medium, 410));
 		if (sheetMode === 'outside') {
@@ -1185,7 +1103,6 @@
 		return {
 			viewportHeight,
 			navigationHeight,
-			safeBottom,
 			sheetHeights
 		};
 	}
@@ -1213,16 +1130,12 @@
 
 	function syncSheetHeight() {
 		if (typeof window === 'undefined') return;
-		const { viewportHeight, navigationHeight, safeBottom, sheetHeights } = getCurrentLayoutMetrics();
+		const { viewportHeight, navigationHeight, sheetHeights } = getCurrentLayoutMetrics();
 		mapViewportHeight = viewportHeight;
 		bottomNavigationHeight = navigationHeight;
 		sheetHeight = sheetHeights[sheetDetent];
-		weatherWidgetBottom = getWeatherWidgetBottomOffset(
-			viewportHeight,
-			navigationHeight,
-			WEATHER_WIDGET_GAP + safeBottom
-		);
-		mapAttributionBottom = getMapAttributionBottomOffset(viewportHeight, navigationHeight) + safeBottom;
+		weatherWidgetBottom = navigationHeight + sheetHeights.collapsed + WEATHER_WIDGET_GAP;
+		mapAttributionBottom = navigationHeight + sheetHeights.collapsed;
 	}
 
 	function setSheetDetent(detent: BottomSheetDetent) {
@@ -1444,6 +1357,21 @@
 	}
 </script>
 
+{#snippet homeShortcut(label: string, icon: AppIconName, href: string, open?: () => void, compactLabel?: string)}
+	<a class="flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 text-[13px] leading-4 font-bold text-brand-text hover:text-brand focus-visible:text-brand"
+		{href} aria-label={label}
+		onclick={(event) => {
+			if (!open || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+			event.preventDefault();
+			open();
+		}}>
+		<AppIcon name={icon} size={20} />
+		{#if compactLabel}
+			<span class="min-[380px]:hidden">{compactLabel}</span><span class="hidden min-[380px]:inline">{label}</span>
+		{:else}<span>{label}</span>{/if}
+	</a>
+{/snippet}
+
 <svelte:window onclick={interceptLifestyleLink} />
 
 <svelte:head>
@@ -1523,19 +1451,10 @@
 			}
 			focusTargetRatio={placeFocusTargetRatio}
 			campusSpots={campusSpots}
-			{campusAreaBoundary}
 			activeCampusSpotId={activeCampusSpotId}
 			focusCampusSpotId={focusCampusSpotId}
-			showCampusBoundaries={showCampusBoundaries}
 			attributionBottomOffset={lifestyleView ? lifestyleHeight : areaMode === 'outside' ? bottomNavigationHeight + sheetHeight : mapAttributionBottom}
 			{areaMode}
-			commercialZones={data.commercialZones}
-			viewportNavigation={Boolean(data.outsideRestaurants)}
-			followViewport={mapAreaFollowsViewport}
-			onViewportChange={followMapViewport}
-			{selectedCommercialZoneId}
-			commercialZoneCounts={outsideZoneCounts}
-				onCommercialZoneClick={(zone) => { track(analyticsEvents.selectZone, { zone_id: zone, area_mode: 'outside', source: 'home_map' }); openOutsideDirectory({zone, clusterPlaceIds: undefined, focusPlaceId: undefined, expanded: false, scrollTop: 0}); }}
 			onOutsideClusterClick={(clusterPlaceIds) => { track(analyticsEvents.clickPlaceMarker, { marker_type: 'restaurant_cluster', place_ids: clusterPlaceIds, place_count: clusterPlaceIds.length, area_mode: 'outside' }); changeOutsideDirectory({clusterPlaceIds}); }}
 			selectedOutsidePlaceIds={outsideDirectory?.clusterPlaceIds ?? []}
 			topOverlayHeight={mapControlsHeight}
@@ -1567,8 +1486,8 @@
 			<div bind:this={mapControlsElement} class="relative z-30" inert={Boolean(lifestyleView)} aria-hidden={lifestyleView ? "true" : undefined} data-home-map-controls>
 			<HomeMapHeader
 				onHome={() => { closePanel(); setSheetDetent('collapsed'); }}
-				zones={data.commercialZones}
-				selectedAreaId={selectedMapAreaId}
+				zones={[]}
+				selectedAreaId={areaMode === 'outside' ? 'outside-all' : CAMPUS_AREA_ID}
 				searchOpen={facilitySearchOpen}
 				searchQuery={facilitySearchQuery}
 				campusDirectorySearch={Boolean(data.campusFacilities) && areaMode === 'campus'}
@@ -1593,16 +1512,6 @@
 				</a>
 			{/if}
 
-			{#if areaMode === 'outside' && outsideDirectory}
-				<OutsidePlaceFilters
-					selectedCategory={selectedOutsideCategory}
-					selectedCuisine={selectedOutsideCuisine}
-					membershipOnly={outsideDirectory.membershipOnly}
-					onCategoryChange={(category) => changeOutsideDirectory({category})}
-					onCuisineChange={(cuisine) => changeOutsideDirectory({cuisine})}
-					onMembershipChange={(membershipOnly)=>changeOutsideDirectory({membershipOnly})}
-				/>
-			{/if}
 			</div>
 		{/if}
 
@@ -1623,7 +1532,7 @@
 				isSheetDragging ? '' : 'transition-[height] duration-300 ease-out motion-reduce:transition-none'
 			}`}
 			style={`bottom: 0; height: ${sheetHeight}px;`}
-			aria-label="오늘의 생활 정보"
+			aria-label={sheetMode === 'outside' ? 'KU멤버십 가게 목록' : '오늘의 생활 정보'}
 		>
 			<div class="flex min-h-0 w-full flex-col">
 				<button
@@ -1646,16 +1555,23 @@
 				</button>
 
 			{#if sheetMode === 'outside' && outsideDirectory}
-				<RestaurantList restaurants={outsideResults} zoneName={outsideZoneName} membershipOnly={outsideDirectory.membershipOnly} query={outsideDirectory.query}
+				<RestaurantList restaurants={outsideResults} zoneName="KU멤버십" membershipOnly={true} query={outsideDirectory.query}
 					resetKey={JSON.stringify([outsideDirectory.zone, outsideDirectory.category, outsideDirectory.cuisine, outsideDirectory.membershipOnly, outsideDirectory.query, outsideDirectory.clusterPlaceIds])}
 					category={outsideDirectory.category} cuisine={outsideDirectory.cuisine} clusterSelected={Boolean(outsideDirectory.clusterPlaceIds)}
-					collapsed={sheetDetent==='collapsed'} onCollapse={()=>setSheetDetent('collapsed')} onClearCluster={()=>changeOutsideDirectory({clusterPlaceIds:undefined})} onOpen={openRestaurant} onWarm={restaurantCache.warm}
+					collapsed={sheetDetent==='collapsed'} onClose={closeOutsideDirectory} onClearCluster={()=>changeOutsideDirectory({clusterPlaceIds:undefined})} onOpen={openRestaurant} onWarm={restaurantCache.warm}
+					onCategoryChange={(category) => changeOutsideDirectory({category})} onCuisineChange={(cuisine) => changeOutsideDirectory({cuisine})}
 					onReset={()=>changeOutsideDirectory({...EMPTY_OUTSIDE_VIEW,zone:outsideDirectory.zone})} initialScroll={outsideDirectory.scrollTop??0}/>
 			{:else if sheetMode === 'home'}
-                <nav class="grid h-12 shrink-0 grid-cols-3 divide-x divide-brand-border" aria-label="생활 정보" data-lifestyle-shortcuts>
+				<nav class="grid shrink-0 grid-cols-4" aria-label="홈 바로가기" data-lifestyle-shortcuts>
 					{#each lifestyleItems as item}
-						<a class="flex min-h-11 items-center justify-center gap-2 text-[15px] font-bold text-brand-text hover:text-brand" href={`/?view=${item.id}`} onclick={(event) => { event.preventDefault(); openLifestyle(item.id); }}><AppIcon name={item.icon} size={24} />{item.title}</a>
+						{@render homeShortcut(item.title, item.icon, `/?view=${item.id}`, () => openLifestyle(item.id))}
 					{/each}
+					{@render homeShortcut('KU멤버십', 'shop', '/?outside=all', () => openOutsideDirectory({ fromHomeShortcut: true }))}
+					{#if data.communityPrototype}
+						{#each communityFeatures as feature}
+							{@render homeShortcut(feature.name, feature.icon, '/chat/campus/' + feature.id, undefined, feature.id === 'roommate' ? '기숙사 룸메' : undefined)}
+						{/each}
+					{/if}
 				</nav>
 				{#if sheetDetent !== 'collapsed'}
 					<div class="mt-6 border-t border-brand-border pt-5" data-home-sheet-guidance>
@@ -1914,39 +1830,10 @@
 						</button>
 					{/if}
 					{#if activeCampusSpot}<BuildingEvents events={buildingEvents} now={currentTime} placeName={activeCampusSpot.name} />{/if}
-					{#if false}
-						<div class="flex items-center justify-between gap-3 rounded-[8px] border border-brand-border bg-white px-4 py-3">
-						<div class="flex items-center gap-2.5">
-							<div class="grid h-9 w-9 place-items-center rounded-[8px] bg-brand-map text-brand">
-								<MapPin size={19} strokeWidth={2.8} />
-							</div>
-							<div>
-								<p class="m-0 text-sm font-black">구역 표시</p>
-								<p class="m-0 mt-0.5 text-xs font-bold text-brand-muted">건물 · 광장 · 주요 지점</p>
-							</div>
-						</div>
-						<button
-							class={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-								showCampusBoundaries ? 'bg-brand' : 'bg-brand-border-strong'
-							}`}
-							type="button"
-							role="switch"
-							aria-checked={showCampusBoundaries}
-							aria-label="캠퍼스 구역 표시"
-							onclick={toggleCampusBoundaries}
-						>
-							<span
-								class={`absolute top-1 grid h-5 w-5 place-items-center rounded-full bg-white shadow-sm transition-transform ${
-									showCampusBoundaries ? 'translate-x-6' : 'translate-x-1'
-								}`}
-							></span>
-						</button>
-						</div>
-					{/if}
 
 					{#if !activeCampusSpot && campusSpotsLoading}
 						<p class="m-0 px-1 pt-1 text-sm font-bold leading-6 text-brand-muted">
-							캠퍼스 구역을 불러오는 중입니다.
+							캠퍼스 장소를 불러오는 중입니다.
 						</p>
 					{:else if !activeCampusSpot && campusSpotsError}
 						<p class="m-0 px-1 pt-1 text-sm font-bold leading-6 text-brand-muted">
@@ -1954,7 +1841,7 @@
 						</p>
 					{:else if !activeCampusSpot}
 						<p class="m-0 px-1 pt-1 text-sm font-bold leading-6 text-brand-muted">
-							구역을 켜고 지도 위 건물이나 광장을 눌러보세요.
+							지도에서 건물이나 광장을 눌러보세요.
 						</p>
 					{/if}
 				</div>

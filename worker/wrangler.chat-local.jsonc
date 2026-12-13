@@ -1,0 +1,9 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "golabau-chat-local",
+	"main": "chat-hub.ts",
+	"compatibility_date": "2026-07-08",
+	"workers_dev": false,
+	"durable_objects": { "bindings": [{ "name": "CHAT_ROOMS", "class_name": "ChatRoomSignal" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoomSignal"] }]
+}

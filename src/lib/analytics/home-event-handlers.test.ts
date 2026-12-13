@@ -16,7 +16,7 @@ function runHandler(name: string, bindings: Record<string, unknown>, ...args: un
 	runInNewContext(`${outputText}\n${name}(...args);`, {
 		analyticsEvents, facilitySearchOpen: false, restaurantReturnFocus: null, restaurantLoadError: '',
 		activeCampusSpotId: '', activeEventId: '', activePlaceId: '', homeFocusRequestId: 0,
-		focusCampusSpotId: '', sheetMode: 'home', showCampusBoundaries: false, ...bindings, args
+		focusCampusSpotId: '', sheetMode: 'home', ...bindings, args
 	});
 }
 

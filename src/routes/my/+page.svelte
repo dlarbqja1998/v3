@@ -20,6 +20,7 @@
 			</section>
 
 			<section class="mt-9" aria-labelledby="service-title"><h2 id="service-title" data-section-heading class="m-0 border-b border-brand-border pb-3 text-[15px] font-black tracking-[-0.01em]">서비스</h2>
+				{#if data.chatAvailable}<a class="menu-row pl-3 pr-1" data-menu-row href="/chat"><span>채팅</span><ChevronRight size={18} /></a>{/if}
 				<a class="menu-row pl-3 pr-1" data-menu-row href="/notices"><span>공지사항</span><ChevronRight size={18} /></a>
 				<a class="menu-row pl-3 pr-1" data-menu-row href="/my/inquiries"><span class="flex items-center gap-2">문의하기{#if data.unreadInquiryCount > 0}<span class="grid min-w-5 place-items-center rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-black text-white">{data.unreadInquiryCount}</span>{/if}</span><ChevronRight size={18} /></a>
 			</section>
