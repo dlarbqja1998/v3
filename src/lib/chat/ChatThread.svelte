@@ -3,6 +3,7 @@
 	import { roomComposer, type LocalMessage } from './composer-store';
 	import { deliverMessage } from './resend';
 	import ChatNotificationPreview from './ChatNotificationPreview.svelte';
+	import AppIcon from '$lib/icon/AppIcon.svelte';
 	import {
 		CHAT_BODY_LIMIT,
 		CHAT_PAGE_SIZE,
@@ -10,12 +11,19 @@
 		type ChatMessage,
 		type ChatRoom
 	} from '$lib/domain/chat';
-	let { data }: { data: { room: ChatRoom; messages: ChatMessage[]; user: number; demo: boolean; directSocket?: boolean } } =
+	let { data }: { data: { room: ChatRoom; messages: ChatMessage[]; user: number; demo: boolean; directSocket?: boolean; contestTitle?: string | null } } =
 		$props();
 	let room = $state(untrack(() => data.room));
 	let messages = $state<ChatMessage[]>(untrack(() => data.messages));
 	let older = $state(untrack(() => data.messages.length === CHAT_PAGE_SIZE));
 	let list: HTMLDivElement;
+	let input = $state<HTMLTextAreaElement>();
+	const detail = $derived(data.demo && room.prototypeId
+		? '/chat/campus/' + room.source + '?tab=mine&post=' + encodeURIComponent(room.prototypeId)
+		: null);
+	const context = $derived(room.group ? (data.contestTitle && data.contestTitle !== room.name ? data.contestTitle : '참여한 팀원과의 대화') : room.title);
+	const greeting = $derived(room.source === 'contest' ? '함께 맡을 역할을 이야기해 보세요.'
+		: room.source === 'roommate' ? '서로의 생활 습관을 이야기해 보세요.' : '포스트잇에서 마음에 들었던 이야기를 건네 보세요.');
 	let draft = $state(''),
 		busy = $state(false),
 		historyBusy = $state(false);
@@ -73,6 +81,17 @@
 	function bottom() {
 		if (list) list.scrollTop = list.scrollHeight;
 	}
+	function resizeInput(field: HTMLTextAreaElement) {
+		const follow = latestVisible;
+		field.style.height = 'auto';
+		field.style.height = field.scrollHeight + 'px';
+		if (follow) bottom();
+	}
+	$effect(() => {
+		// 입력 중이거나 보관한 초안을 복원했을 때 줄 수에 맞춘다.
+		const field = input;
+		if (field && field.value === draft) untrack(() => resizeInput(field));
+	});
 	async function recordRead() {
 		const seq = messages.at(-1)?.sequence ?? 0;
 		if (!alive || reading || !latestVisible || document.hidden || seq <= readThrough) return;
@@ -307,11 +326,16 @@
 		}
 		void connect();
 		void recordRead();
+		function resize() {
+			if (input) resizeInput(input);
+		}
+		window.addEventListener('resize', resize);
 		document.addEventListener('visibilitychange', visibility);
 		window.addEventListener('online', visibility);
 		return () => {
 			alive = false;
 			stop();
+			window.removeEventListener('resize', resize);
 			document.removeEventListener('visibilitychange', visibility);
 			window.removeEventListener('online', visibility);
 		};
@@ -319,11 +343,18 @@
 </script>
 
 <header class="chat-header">
-	<a href="/chat" data-sveltekit-reload aria-label="채팅 목록으로">목록</a>
+	<a href="/chat" aria-label="채팅 목록으로"><AppIcon name="chevron" /></a>
 	<h1>{room.name}</h1>
 	<button type="button" aria-expanded={menu} onclick={() => (menu = !menu)}>관리</button>
 </header>
-<div class="context"><strong>{chatSources[room.source]}</strong><span>{room.title}</span></div>
+{#if detail}
+	<a class="context" href={detail} aria-label={chatSources[room.source] + ' 매칭 상세 보기'}>
+		<strong>{chatSources[room.source]}</strong><span>{context}</span>
+		<AppIcon name="chevron" size={20} class="ml-auto rotate-180" />
+	</a>
+{:else}
+	<div class="context"><strong>{chatSources[room.source]}</strong><span>{context}</span></div>
+{/if}
 {#if menu}<div class="options">
 		<button
 			onclick={() => {
@@ -352,10 +383,18 @@
 		{#if i === 0 || day.format(new Date(messages[i - 1].sentAt)) !== day.format(new Date(item.sentAt))}
 			<p class="date">{day.format(new Date(item.sentAt))}</p>
 		{/if}
-		<div class="entry" class:mine={item.senderId === data.user}>
-			{#if item.senderId !== data.user && room.group}<small>{item.name}</small>{/if}
-			<div class="bubble">{item.body}</div>
-			<time datetime={item.sentAt}>{clock.format(new Date(item.sentAt))}</time>
+		{@const previous = messages[i - 1]}
+		{@const next = messages[i + 1]}
+		{@const minute = item.sentAt.slice(0, 16)}
+		{@const consecutive = previous?.senderId === item.senderId && previous.sentAt.slice(0, 16) === minute}
+		<div class="entry" class:mine={item.senderId === data.user} class:consecutive>
+			{#if !consecutive && item.senderId !== data.user && room.group}<small>{item.name}</small>{/if}
+			<div class="message-row">
+				<div class="bubble">{item.body}</div>
+				{#if next?.senderId !== item.senderId || next.sentAt.slice(0, 16) !== minute}
+					<time datetime={item.sentAt}>{clock.format(new Date(item.sentAt))}</time>
+				{/if}
+			</div>
 			{#if reportMode && item.senderId !== data.user}<button
 					class="minor"
 					onclick={() => {
@@ -364,7 +403,11 @@
 					}}>이 메시지 신고</button
 				>{/if}
 		</div>
-	{:else}<p class="empty">첫 메시지를 보내 보세요.</p>{/each}
+	{:else}
+		{#if !room.blocked}
+			<div class="empty"><strong>첫 메시지를 보내 보세요.</strong><p>{greeting}</p></div>
+		{/if}
+	{/each}
 </div>
 {#if !latestVisible}<button class="minor" onclick={bottom}>최근 메시지로</button>{/if}
 {#if connection !== '연결됨'}<div class="status" role="status">
@@ -394,6 +437,7 @@
 {:else}
 	<form class="compose" onsubmit={send}>
 		<textarea
+			bind:this={input}
 			aria-label="메시지"
 			rows="1"
 			maxlength={CHAT_BODY_LIMIT}
@@ -437,11 +481,20 @@
 	}
 	.context {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
+		min-height: 44px;
+		flex-shrink: 0;
 		gap: 10px;
 	}
 	.context strong {
-		font-size: 15px;
+		color: var(--color-brand);
+		font-size: 13px;
+		flex: none;
+	}
+	.context span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.context span,
 	.status,
@@ -458,9 +511,10 @@
 	.options,
 	.report {
 		display: flex;
-		gap: 16px;
+		gap: 4px 14px;
 		align-items: center;
 	}
+	.options { flex-wrap: wrap; max-height: 38dvh; overflow: auto; flex: none; }
 	.options button,
 	.minor,
 	.status button,
@@ -472,6 +526,7 @@
 		min-height: 0;
 		overflow: auto;
 		overflow-anchor: none;
+		overscroll-behavior: contain;
 		padding: 12px 20px;
 	}
 	.empty,
@@ -487,16 +542,21 @@
 		min-height: 44px;
 	}
 	.empty {
-		margin-top: 36px;
-		font-size: 14px;
+		margin-top: 12vh;
+		font-size: 13px;
+		word-break: keep-all;
 	}
+	.empty strong { display: block; color: var(--color-brand-text); margin-bottom: 6px; font-size: 16px; }
 	.entry {
 		display: flex;
 		align-items: flex-start;
 		flex-direction: column;
-		gap: 2px;
-		margin: 8px 0;
+		gap: 4px;
+		margin-top: 14px;
 	}
+	.entry.consecutive { margin-top: 4px; }
+	.message-row { display: flex; gap: 6px; align-items: flex-end; width: 100%; }
+	.mine .message-row { flex-direction: row-reverse; }
 	.entry small {
 		font-size: 12px;
 		color: var(--color-brand-muted);
@@ -505,29 +565,31 @@
 		align-items: flex-end;
 	}
 	.bubble {
-		max-width: 83%;
+		max-width: min(80%, calc(100% - 66px));
 		background: var(--color-brand-map);
 		border-radius: 12px;
-		padding: 8px 12px;
+		padding: 11px 14px;
 		font-size: 14px;
 		line-height: 1.5;
 		overflow-wrap: anywhere;
 		white-space: pre-wrap;
 	}
 	.mine .bubble {
-		background: #f8eaf0;
-		color: var(--color-brand-deep);
+		background: #f7eef1;
 	}
 	time {
+		flex: none;
+		padding-bottom: 2px;
 		font-size: 11px;
 		color: var(--color-brand-muted);
 	}
 	.compose,
 	.blocked {
 		display: flex;
-		gap: 10px;
-		align-items: center;
-		padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+		gap: 12px;
+		flex: none;
+		align-items: flex-end;
+		padding: 12px 20px max(14px, env(safe-area-inset-bottom));
 		border-top: 1px solid var(--color-brand-border);
 	}
 	.compose textarea,
@@ -543,8 +605,9 @@
 		resize: none;
 	}
 	.compose button {
-		min-width: 54px;
-		min-height: 44px;
+		min-width: 68px;
+		min-height: 48px;
+		font-size: 14px;
 		border-radius: 10px;
 		background: var(--color-brand);
 		color: white;
@@ -553,6 +616,21 @@
 	.compose button:disabled {
 		background: var(--color-brand-map);
 		color: var(--color-brand-muted);
+	}
+	.compose textarea {
+		min-height: 48px;
+		max-height: min(136px, 28dvh);
+		padding: 12px;
+		line-height: 24px;
+		border: none;
+		background: var(--color-brand-map);
+	}
+	.compose textarea::placeholder { color: var(--color-brand-muted); font-size: 14px; }
+	.compose textarea:focus-visible { outline: 1px solid var(--color-brand-border-strong); }
+	@media (max-height: 500px) {
+		.compose { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+		.context { padding-block: 4px; }
+		.empty { margin-top: 12px; }
 	}
 	.status button {
 		margin-left: 12px;

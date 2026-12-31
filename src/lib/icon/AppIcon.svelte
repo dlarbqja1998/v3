@@ -12,6 +12,8 @@
 		| 'crimson_store'
 		| 'edit'
 		| 'food'
+		| 'gender_female'
+		| 'gender_male'
 		| 'gym'
 		| 'home'
 		| 'moon'

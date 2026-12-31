@@ -2,19 +2,25 @@ import { error, redirect } from '@sveltejs/kit';
 import { chatContext } from '$lib/server/chat/context';
 import { chatDemo, demoUser } from '$lib/server/chat/demo';
 import { isChatId } from '$lib/domain/chat';
-import { communityFeatures, prototypePosts } from '$lib/domain/community-prototype';
+import { communityFeatures } from '$lib/domain/community-prototype';
+import { prototypePosts } from '$lib/server/chat/community-samples';
+import { campusHref } from '$lib/domain/community-browse';
 import { openMatchedChat } from '$lib/server/chat/store';
 import type { Actions, PageServerLoad } from './$types';
 
 function nextPage(url: URL) {
 	const next = url.searchParams.get('next');
 	if (next === '/chat') return next;
+	if (next?.startsWith('/chat?')) {
+		const source = new URL(next, url.origin).searchParams.get('source');
+		return communityFeatures.some(item => item.id === source) ? '/chat?source=' + source : '/chat';
+	}
 	if (next?.startsWith('/chat/campus/')) {
 		const target = new URL(next, url.origin);
 		const feature = communityFeatures.find(item => target.pathname === '/chat/campus/' + item.id);
 		if (!feature) return null;
 		const post = prototypePosts.find(item => item.source === feature.id && item.id === target.searchParams.get('post'));
-		return target.pathname + (post ? '?post=' + post.id : '');
+		return campusHref(feature.id, target.searchParams, { post: post?.id ?? null, panel: null });
 	}
 	return next?.startsWith('/chat/') && isChatId(next.slice('/chat/'.length)) ? next : null;
 }
@@ -22,7 +28,13 @@ function nextPage(url: URL) {
 export const load: PageServerLoad = async (event) => {
 	const demo = chatDemo(event);
 	if (!demo) error(404, '페이지를 찾을 수 없습니다.');
-	return { selected: demoUser(event.cookies), next: nextPage(event.url), shared: Boolean(demo.notify) };
+	const next = nextPage(event.url);
+	const postId = next && new URL(next, event.url.origin).searchParams.get('post');
+	const post = prototypePosts.find(item => item.id === postId);
+	return {
+		selected: demoUser(event.cookies), next, shared: Boolean(demo.notify),
+		host: post && post.source !== 'instating' ? post.owner : null
+	};
 };
 export const actions: Actions = {
 	account: async (event) => {

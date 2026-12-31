@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prototypePosts } from '$lib/domain/community-prototype';
+import { prototypePosts } from './community-samples';
 import { actOnPrototype, prototypeRequests } from './community-prototype';
 import {
 	markRead,
@@ -58,9 +58,19 @@ describe('매칭 공통 채팅', () => {
 		for (const member of [1, 3]) await actOnPrototype(db, post, member, 'apply', 0);
 		const room = await actOnPrototype(db, post, 2, 'accept', 1);
 		expect(await actOnPrototype(db, post, 2, 'accept', 1)).toBe(room);
+		expect(await roomFor(db, 1, room!)).toMatchObject({ prototypeId: post.id, lastAt: null });
 		const state = await prototypeRequests(db, [post], 3);
 		expect(state.requests).toEqual([expect.objectContaining({ status: 'declined', room_id: null })]);
 		await expect(actOnPrototype(db, post, 2, 'accept', 3)).rejects.toMatchObject({ status: 409 });
+	});
+
+	it('신청 기간이 아닌 예시 공고에는 합류 신청을 저장하지 않는다', async () => {
+		const disabled = prototypePosts.filter(p => p.source === 'contest' && p.filter !== '접수 중');
+		for (const post of disabled) {
+			const user = post.owner === 1 ? 2 : 1;
+			await expect(actOnPrototype(db, post, user, 'apply', 0)).rejects.toMatchObject({ status: 409 });
+			expect((await prototypeRequests(db, [post], user)).requests).toEqual([]);
+		}
 	});
 
 	it('인스타팅 포스트잇을 가져간 한 사람과 작성자만 같은 방을 본다', async () => {
@@ -78,6 +88,7 @@ describe('매칭 공통 채팅', () => {
 		const create = () => openMatchedChat(db, { ...match, members: [...match.members] });
 		const [first, retry] = await Promise.all([create(), create()]);
 		expect(first).toBe(retry);
+		expect((await roomFor(db, 1, first)).prototypeId).toBeNull();
 		expect(await openMatchedChat(db, { ...match, source: 'instating', members: [1, 2] })).not.toBe(
 			first
 		);
@@ -116,6 +127,8 @@ describe('매칭 공통 채팅', () => {
 		expect((await messagesFor(db, 2, room, 0, 0)).at(-1)?.sequence).toBe(30);
 		expect((await messagesFor(db, 2, room, 0, 30)).map((m) => m.sequence)).toEqual([31, 32, 33]);
 		expect((await roomsFor(db, 2, room))[0].unread).toBe(true);
+		const latest = (await messagesFor(db, 2, room)).at(-1)!;
+		expect(await roomFor(db, 2, room)).toMatchObject({ lastAt: latest.sentAt, lastBody: latest.body });
 		await markRead(db, 2, room, 33);
 		await markRead(db, 2, room, 12);
 		expect((await roomFor(db, 2, room)).unread).toBe(false);

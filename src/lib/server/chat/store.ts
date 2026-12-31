@@ -74,15 +74,19 @@ export async function roomsFor(db: ChatDatabase, user: number, room?: string) {
 		(NOT r.is_group AND EXISTS (SELECT 1 FROM chat_blocks b JOIN chat_members p ON p.user_id=b.blocked_id
 			WHERE p.room_id=r.id AND b.user_id=me.user_id)) AS "blockedByMe",
 		coalesce(latest.sequence>me.read_through AND latest.sender_id IS DISTINCT FROM me.user_id,false) AS unread,
-		latest.body AS "lastBody"
+		latest.body AS "lastBody", latest.created_at AS "lastAt",
+		substring(r.source_key FROM '^campus-demo:([a-z0-9-]+)$') AS "prototypeId"
 		FROM chat_rooms r JOIN chat_members me ON me.room_id=r.id
-		LEFT JOIN LATERAL (SELECT sequence,body,sender_id FROM chat_messages WHERE room_id=r.id
+		LEFT JOIN LATERAL (SELECT sequence,body,sender_id,created_at FROM chat_messages WHERE room_id=r.id
 			ORDER BY sequence DESC LIMIT 1) latest ON true
 		WHERE me.user_id=$1 ${room ? 'AND r.id=$2' : ''} ORDER BY r.updated_at DESC, r.id`,
 			room ? [user, room] : [user]
 		]
 	]);
-	return rows as ChatRoom[];
+	return rows.map(row => ({
+		...row,
+		lastAt: row.lastAt ? new Date(row.lastAt as string | Date).toISOString() : null
+	})) as ChatRoom[];
 }
 
 export async function roomFor(db: ChatDatabase, user: number, room: string) {

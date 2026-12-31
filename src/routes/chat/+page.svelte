@@ -1,11 +1,28 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { invalidate } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import { chatSources } from '$lib/domain/chat';
 	import { communityFeatures, prototypeNames } from '$lib/domain/community-prototype';
-	import { onMount } from 'svelte';
-	import { invalidate } from '$app/navigation';
+	import AppIcon from '$lib/icon/AppIcon.svelte';
+	import ChatTabs from '$lib/chat/ChatTabs.svelte';
 	import type { PageData } from './$types';
+
 	let { data }: { data: PageData } = $props();
 	let refreshing = $state(false);
+	const tabs = [
+		{ name: '전체', href: '/chat' },
+		...communityFeatures.map(feature => ({
+			name: feature.id === 'roommate' ? '룸메이트' : feature.name, href: '/chat?source=' + feature.id
+		}))
+	];
+	const selection = $derived(communityFeatures.findIndex(feature => feature.id === page.url.searchParams.get('source')));
+	const feature = $derived(communityFeatures[selection]);
+	const rooms = $derived(data.rooms.filter(room => !feature || room.source === feature.id));
+	const date = new Intl.DateTimeFormat('ko-KR', {
+		month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul'
+	});
+
 	async function refresh() {
 		if (refreshing || document.hidden) return;
 		refreshing = true;
@@ -23,85 +40,68 @@
 
 <svelte:head><title>채팅 | 골라바유</title></svelte:head>
 <header class="chat-header">
-	<a href={data.demo ? '/' : '/my'}>{data.demo ? '홈' : '뒤로'}</a>
+	<a href={data.demo ? '/' : '/my'} aria-label={data.demo ? '지도 홈으로' : '마이페이지로'}><AppIcon name="chevron" /></a>
 	<h1>채팅</h1>
-	<button disabled={refreshing} onclick={refresh}>{refreshing ? '갱신 중' : '새로고침'}</button>
+	<button type="button" disabled={refreshing} onclick={refresh}>{refreshing ? '갱신 중' : '새로고침'}</button>
 </header>
+<div class="tabs"><ChatTabs label="채팅 종류" {tabs} active={selection + 1} /></div>
 <div class="chat-scroll">
 	{#if data.demo}
-		<div class="account">
-			<strong>테스트 계정 · {prototypeNames[data.user - 1]}</strong>
-			<a href="/chat/demo">계정 전환</a>
-		</div>
+		<a class="account" href={'/chat/demo?next=' + encodeURIComponent(tabs[selection + 1].href)}>
+			<span>테스트 계정 · <strong>{prototypeNames[data.user - 1]}</strong></span>
+			<span>계정 전환 <AppIcon name="chevron" size={20} class="rotate-180" /></span>
+		</a>
 	{/if}
-	{#each data.rooms as room (room.id)}
-		<a class="room" href={'/chat/' + room.id}>
-			<small>{chatSources[room.source]}</small>
-			<strong
-				>{room.name}{#if room.unread}<span class="dot" aria-label="새 메시지"></span>{/if}</strong
-			>
-			<span>{room.lastBody ?? '첫 메시지를 보내 보세요.'}</span>
+	{#each rooms as room (room.id)}
+		<a class="room" href={'/chat/' + room.id} class:unread={room.unread}>
+			<div class="meta">
+				<small>{chatSources[room.source]}</small>
+				{#if room.lastAt}<time datetime={room.lastAt}>{date.format(new Date(room.lastAt))}</time>{/if}
+			</div>
+			<div class="title">
+				<strong>{room.name}</strong>
+				{#if !room.group}<span>{room.title}</span>{/if}
+				{#if room.unread}<span class="dot" role="img" aria-label="새 메시지"></span>{/if}
+			</div>
+			<p>{room.lastBody ?? '첫 메시지를 보내 보세요.'}</p>
 		</a>
 	{:else}
-		<p class="empty">
-			아직 대화방이 없어요.<br /><small>매칭이 성립하면 이곳에서 대화를 시작할 수 있어요.</small>
-		</p>
+		<div class="empty">
+			<h2>{feature ? feature.name + ' 채팅방이 없어요' : '아직 대화방이 없어요'}</h2>
+			<p>매칭이 되면 여기에서 대화를 이어갈 수 있어요.</p>
+		</div>
 		{#if data.demo}
-			{#each communityFeatures as feature}
-				<a class="sample" href={'/chat/campus/' + feature.id}>{feature.name}</a>
+			{#each feature ? [feature] : communityFeatures as item}
+				<a class="sample" href={'/chat/campus/' + item.id}>
+					<AppIcon name={item.icon} size={20} />{item.name} 둘러보기
+					<AppIcon name="chevron" size={20} class="ml-auto rotate-180" />
+				</a>
 			{/each}
-			<a class="sample" href="/chat/demo">예시 채팅방 열기</a>
+			{#if !feature}<a class="sample" href="/chat/demo">예시 채팅방 열기<AppIcon name="chevron" size={20} class="ml-auto rotate-180" /></a>{/if}
 		{/if}
 	{/each}
 </div>
 
 <style>
-	.account, .sample {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		min-height: 48px;
-		border-bottom: 1px solid var(--color-brand-border);
-		font-size: 13px;
-	}
-	.account a {
-		color: var(--color-brand);
-		font-weight: 700;
-		padding: 14px 0 14px 16px;
-	}
-	.room {
-		display: grid;
-		gap: 3px;
-		padding: 14px 0;
-		border-bottom: 1px solid var(--color-brand-border);
-	}
-	.room small,
-	.empty small {
-		font-size: 13px;
-		color: var(--color-brand-muted);
-	}
-	.room strong {
-		font-size: 16px;
-	}
-	.room > span {
-		font-size: 13px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.dot {
-		display: inline-block;
-		margin-left: 7px;
-		vertical-align: middle;
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--color-brand);
-	}
-	.empty {
-		margin: 56px 0;
-		font-size: 16px;
-		line-height: 1.85;
-		text-align: center;
-	}
+	header.chat-header { --header-side: 76px; }
+	header.chat-header a { width: 50px; }
+	header.chat-header button { color: var(--color-brand-muted); padding-right: 12px; white-space: nowrap; }
+	.tabs { padding-inline: 20px; }
+	.account, .sample, .meta, .title, .account span { display: flex; align-items: center; }
+	.account, .sample { min-height: 52px; border-bottom: 1px solid var(--color-brand-border); gap: 10px; font-size: 13px; }
+	.account, .meta { justify-content: space-between; }
+	.account { color: var(--color-brand-muted); }
+	.account strong { margin-left: 4px; color: var(--color-brand-text); }
+	.room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 18px 0; border-bottom: 1px solid var(--color-brand-border); }
+	.meta small { color: var(--color-brand); font-size: 12px; font-weight: 500; }
+	.meta time { font-size: 12px; color: var(--color-brand-muted); }
+	.title { gap: 8px; }
+	.title strong { min-width: 0; font-size: 16px; font-weight: 700; }
+	.title span:not(.dot) { flex: 1; font-size: 12px; color: var(--color-brand-muted); }
+	.title span, .title strong, .room p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.room p, .empty p { font-size: 13px; color: var(--color-brand-muted); }
+	.unread p { font-weight: 600; color: var(--color-brand-text); }
+	.dot { flex: none; margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--color-brand); }
+	.empty { margin: 12vh 0 48px; text-align: center; word-break: keep-all; }
+	.empty h2 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
 </style>

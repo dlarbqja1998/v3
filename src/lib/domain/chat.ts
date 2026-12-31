@@ -15,6 +15,8 @@ export type ChatRoom = {
 	blockedByMe: boolean;
 	unread: boolean;
 	lastBody: string | null;
+	lastAt: string | null;
+	prototypeId: string | null;
 };
 export type ChatMessage = {
 	sequence: number;

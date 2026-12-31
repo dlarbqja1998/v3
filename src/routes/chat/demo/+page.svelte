@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { enhance } from '$app/forms';
+	import AppIcon from '$lib/icon/AppIcon.svelte';
 	import { prototypeNames as names } from '$lib/domain/community-prototype';
 	let { data }: { data: PageData } = $props();
+	const backUrl = $derived(data.next && (data.selected || data.next.startsWith('/chat/campus/')) ? data.next : '/');
 	const actions = [
 		{ source: 'instating', label: '포스트잇 수령하기' },
 		{ source: 'roommate', label: '룸메이트 신청 수락하기' },
@@ -12,13 +14,17 @@
 
 <svelte:head><title>테스트 계정 | 골라바유</title></svelte:head>
 <header class="chat-header">
-	<a href="/">홈</a>
+	<a href={backUrl} aria-label="뒤로 가기"><AppIcon name="chevron" /></a>
 	<h1>테스트 계정</h1>
-	{#if data.selected}<a href="/chat">채팅</a>{/if}
+	<a href="/" aria-label="닫고 지도로"><AppIcon name="clear" /></a>
 </header>
 <div class="chat-scroll">
 	<h2>어떤 계정으로 테스트할까요?</h2>
-	<p>한 기기에서 계정을 바꾸거나, 두 기기에서 다른 계정을 골라 대화해 보세요.</p>
+	{#if data.host}
+		<p>다른 계정으로 신청하고, 모집자인 {names[data.host - 1]} 계정에서 수락해 보세요.</p>
+	{:else}
+		<p>한 기기에서 계정을 바꾸거나, 두 기기에서 다른 계정을 골라 대화해 보세요.</p>
+	{/if}
 	{#if data.shared}<p>팀이 신청과 대화 내용을 공유합니다. 개인정보는 입력하지 마세요.</p>{/if}
 	<form method="POST" use:enhance action={data.next ? '?/account&next=' + encodeURIComponent(data.next) : '?/account'}>
 		{#each names as name, i}<button
@@ -26,10 +32,10 @@
 				name="account"
 				value={i + 1}
 				aria-pressed={data.selected === i + 1}
-				>{name}<small>{data.selected === i + 1 ? '선택됨' : '선택'}</small></button
+				><span>{name}{#if data.host === i + 1}<small>모집자</small>{/if}</span><small>{data.selected === i + 1 ? '선택됨' : '선택'}</small></button
 			>{/each}
 	</form>
-	{#if data.selected}
+	{#if data.selected && !data.next}
 		<h2>{names[data.selected - 1]}의 예시 채팅방</h2>
 		<p>
 			{[
@@ -58,12 +64,15 @@
 		color: var(--color-brand-muted);
 		font-size: 13px;
 	}
+	p { word-break: keep-all; line-height: 1.6; }
+	p + p { margin-top: 8px; }
+	span small { margin-left: 8px; font-size: 12px; }
 	form {
 		margin: 12px 0;
 	}
 	button,
 	.chat-scroll a {
-		min-height: 48px;
+		min-height: 54px;
 		display: flex;
 		align-items: center;
 		width: 100%;

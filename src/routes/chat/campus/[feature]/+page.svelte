@@ -1,143 +1,168 @@
 <script lang="ts">
+	import { afterNavigate, beforeNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { enhance } from '$app/forms';
+	import { onMount } from 'svelte';
 	import AppIcon from '$lib/icon/AppIcon.svelte';
 	import { prototypeNames } from '$lib/domain/community-prototype';
+	import { activityFor, browseState, campusHref, type CampusLink } from '$lib/domain/community-browse';
+	import Board from './Board.svelte';
+	import Filters from './Filters.svelte';
+	import Detail from './Detail.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const source = $derived(data.feature.id);
 	const post = $derived(data.posts.find(item => item.id === data.postId));
-	const path = $derived('/chat/campus/' + source);
-	const accountHref = $derived('/chat/demo?next=' + encodeURIComponent(path + (post ? '?post=' + post.id : '')));
-	const mine = $derived(page.url.searchParams.get('tab') === 'mine');
-	const filters = $derived(source === 'contest' ? ['접수 중', '접수 예정', '마감', '확인 필요']
-		: ['전체', ...new Set(data.posts.map(item => item.filter))]);
-	const filter = $derived(page.url.searchParams.get('filter') ?? filters[0]);
-	const visiblePosts = $derived(data.posts.filter(item => mine
-		? item.owner === data.user || data.requests.some(r => r.post_id === item.id)
-		: (filter === '전체' || item.filter === filter) && (source !== 'instating' || !data.taken.includes(item.id))));
-	const entries = $derived(data.requests.filter(r => r.post_id === post?.id));
-	const own = $derived(post?.owner === data.user);
-	const myRequest = $derived(entries.find(r => r.applicant === data.user));
-	const room = $derived(entries.find(r => r.room_id)?.room_id);
-	const title = $derived(source === 'instating' ? '겨울 인스타팅' : source === 'roommate' ? '같이 지낼 룸메이트 찾기' : '공모전 찾아보기');
-	const browseLabel = $derived(source === 'instating' ? '포스트잇 보기' : source === 'roommate' ? '전체 글' : '공모전 목록');
-	const statusText = { pending: '수락 대기', accepted: '매칭 완료', declined: '신청 종료' };
-	const listUrl = $derived(path + (mine ? '?tab=mine' : '?filter=' + encodeURIComponent(filter)));
-	function detailHref(id: string) {
-		return listUrl + '&post=' + encodeURIComponent(id);
-	}
+	const view = $derived(browseState(source, page.url.searchParams));
+	const filtering = $derived(!post && page.url.searchParams.get('panel') === 'filter');
+	const href: CampusLink = changes => campusHref(source, page.url.searchParams, changes);
+	const listUrl = $derived(href({ post: null, panel: null }));
+	const accountHref = $derived('/chat/demo?next=' + encodeURIComponent(href()));
+	const browseUrl = $derived(href({ post: null, panel: null, tab: null }));
+	const backUrl = $derived(post || filtering ? listUrl : view.mine || view.recommend ? browseUrl : '/');
+	const pending = $derived(data.requests.filter(r => r.status === 'pending' && r.applicant !== data.user).length);
+	const title = $derived.by(() => {
+		if (filtering) return source === 'contest' ? '공모전 필터' : source === 'instating' ? 'MBTI 선택'
+			: view.recommend ? '내 찾기 조건' : '생활관 선택';
+		if (post) {
+			const { room, own } = activityFor(post, data.user, data.requests);
+			if (post.source === 'contest') return '공모전 상세';
+			if (post.source === 'roommate') return '룸메이트 프로필';
+			return room ? '매칭 결과' : own ? '내 포스트잇' : data.taken.includes(post.id) ? '포스트잇' : '떼어가기 확인';
+		}
+		if (view.mine && source !== 'instating') return source === 'contest' ? '공모전 내 현황' : '룸메이트 내 현황';
+		return data.feature.name;
+	});
+
+	// 본문만 스크롤하므로 공고를 읽고 돌아와도 보던 위치가 유지되게 한다.
+	let scroll = $state<HTMLDivElement>();
+	const positions = new Map<string, number>();
+	beforeNavigate(({ from }) => {
+		if (from && scroll) positions.set(from.url.pathname + from.url.search, scroll.scrollTop);
+	});
+	afterNavigate(({ to }) => {
+		if (to && scroll) scroll.scrollTop = positions.get(to.url.pathname + to.url.search) ?? 0;
+	});
+	onMount(() => {
+		function refresh() {
+			if (!document.hidden && data.demo) void invalidate('campus:matches');
+		}
+		document.addEventListener('visibilitychange', refresh);
+		return () => document.removeEventListener('visibilitychange', refresh);
+	});
 </script>
 
-<svelte:head><title>{data.feature.name} | 골라바유</title></svelte:head>
-<header class="chat-header">
-	<a href={post ? listUrl : '/'} aria-label={post ? '목록으로' : '지도 홈으로'}><AppIcon name="chevron" size={20} /></a>
-	<h1>{data.feature.name}</h1>
-	{#if data.user}<a href="/chat" aria-label="내 채팅 목록"><AppIcon name="comment" size={20} /></a>{/if}
-</header>
-
-<div class="chat-scroll">
-	{#if post}
-		<article>
-			<p class="meta">{post.context}</p>
-			<h2>{post.title}</h2>
-			<p class="byline">{source === 'instating' ? '익명 포스트잇' : prototypeNames[post.owner - 1] + (source === 'contest' ? '의 모집 팀' : '의 프로필')}</p>
-			<section class="description">
-				<h3>{source === 'instating' ? '소개' : source === 'roommate' ? '함께 지내고 싶은 생활 방식' : '팀원 모집'}</h3>
-				<p>{post.description}</p>
-			</section>
-			{#if form?.message}<p role="alert">{form.message}</p>{/if}
-			{#if own && source !== 'instating'}
-				<h3>받은 신청</h3>
-				{#each entries as entry (entry.applicant)}
-					<div class="request">
-						<strong>{prototypeNames[entry.applicant - 1]}</strong>
-						{#if entry.status === 'pending'}
-							<form method="POST" use:enhance action={'?/act&post=' + post.id}>
-								<input type="hidden" name="post" value={post.id} />
-								<input type="hidden" name="applicant" value={entry.applicant} />
-								<button name="intent" value="decline">거절</button>
-								<button class="accept" name="intent" value="accept">수락</button>
-							</form>
-						{:else}<span>{statusText[entry.status]}</span>{/if}
-					</div>
-				{:else}<p class="hint">아직 받은 신청이 없어요.</p>{/each}
-			{/if}
-			{#if room}
-				<a class="primary" href={'/chat/' + room}>{source === 'contest' ? '팀 채팅방 열기' : '채팅방 열기'}</a>
-			{:else if own && source === 'instating'}<p class="hint">내가 올린 포스트잇이에요. 상대가 떼어가면 여기서 대화할 수 있어요.</p>
-			{:else if !own}
-				{#if myRequest}<p class="state" role="status">{statusText[myRequest.status]}</p>
-				{:else if data.taken.includes(post.id)}<p class="state">매칭이 완료됐어요.</p>
-				{:else if source === 'contest' && post.filter !== '접수 중'}<p class="state">{post.filter}</p>
-				{:else if data.user}
-					{#if source === 'instating'}<p class="hint">한 사람만 떼어갈 수 있어요. 가져가면 작성자와 대화방이 열려요.</p>{/if}
-					<form method="POST" use:enhance action={'?/act&post=' + post.id}>
-						<input type="hidden" name="post" value={post.id} />
-						<button class="primary" name="intent" value={source === 'instating' ? 'take' : 'apply'}>
-							{source === 'instating' ? '포스트잇 떼어가기' : source === 'contest' ? '팀 합류 신청' : '룸메이트 신청'}
-						</button>
-					</form>
-				{:else if data.demo}<a class="primary" href={accountHref}>테스트 계정 선택</a>{/if}
-			{/if}
-		</article>
-	{:else}
-		<div class="intro"><h2>{title}</h2><p class="hint">{source === 'roommate' ? '배정 전에도 희망 생활관으로 찾을 수 있어요.' : source === 'instating' ? '마음에 드는 소개를 골라 포스트잇을 떼어가세요.' : '접수 상태를 확인하고 함께 나갈 팀을 찾으세요.'}</p></div>
-		<nav class="tabs" aria-label="보기 선택">
-			<a class:active={!mine} aria-current={!mine ? 'page' : undefined} href={path}>{browseLabel}</a>
-			<a class:active={mine} aria-current={mine ? 'page' : undefined} href={path + '?tab=mine'}>내 현황</a>
-		</nav>
-		{#if !mine}
-			<nav class="filters" aria-label={source === 'contest' ? '접수 상태' : source === 'roommate' ? '희망 생활관' : 'MBTI'}>
-				{#each filters as f}<a class:chosen={f === filter} aria-current={f === filter ? 'true' : undefined} href={path + '?filter=' + encodeURIComponent(f)}>{f}</a>{/each}
-			</nav>
+<svelte:head><title>{title} | 골라바유</title></svelte:head>
+<div class="campus">
+	<header class="chat-header">
+		<a href={backUrl} aria-label={backUrl === '/' ? '지도 홈으로' : post || filtering ? '목록으로' : '뒤로 가기'}>
+			<AppIcon name="chevron" />
+		</a>
+		<h1>{title}</h1>
+		{#if post || filtering || view.mine || source === 'instating' && data.user}
+			<a href="/" aria-label="닫고 지도로"><AppIcon name="clear" /></a>
+		{:else if data.demo}
+			<a href="/chat" aria-label="내 채팅 목록"><AppIcon name="comment" size={20} /></a>
 		{/if}
-		<div class:notes={source === 'instating'} class="list">
-			{#each visiblePosts as item (item.id)}
-				<a class="entry" href={detailHref(item.id)}>
-					<span class="meta">{source === 'contest' ? item.filter : source === 'instating' ? item.filter : item.context}</span>
-					<strong>{item.title}</strong>
-					<span class="byline">{source === 'roommate' ? prototypeNames[item.owner - 1] : item.context}</span>
-					{#if mine}<span class="hint">{item.owner === data.user ? '내가 올린 글' : statusText[data.requests.find(r => r.post_id === item.id && r.applicant === data.user)!.status]}</span>{/if}
-				</a>
-			{:else}<p class="hint empty">{mine && !data.user ? '테스트 계정을 선택하면 내 현황을 볼 수 있어요.' : '표시할 글이 없어요.'}</p>{/each}
+	</header>
+	{#snippet account()}
+		{#if data.user}
+			<a class="account" href={accountHref} aria-label={'테스트 계정 전환 · ' + prototypeNames[data.user - 1]}>
+				<small>테스트 계정</small>
+				<span>{prototypeNames[data.user - 1]}<AppIcon name="chevron" size={20} class="rotate-180" /></span>
+			</a>
+		{:else}
+			<span class="example">예시 데이터</span>
+		{/if}
+	{/snippet}
+	{#if filtering}
+		<Filters {data} initial={view} {href} />
+	{:else if post}
+		{#key post.id}
+			<Detail {data} {post} {form} {accountHref} {listUrl} {account} {href} />
+		{/key}
+	{:else}
+		<div class="chat-scroll board" bind:this={scroll}>
+			<Board {data} state={view} {href} {browseUrl} />
 		</div>
+		<footer class="action-bar">
+			{@render account()}
+			{#if !data.demo}
+				<span class="subtle">채팅 테스트 서버에서 매칭할 수 있어요.</span>
+			{:else if !data.user}
+				<a class="primary" href={accountHref}>테스트 계정 선택</a>
+			{:else if view.mine}
+				<a class="primary" href={browseUrl}>{source === 'instating' ? '포스트잇 보러 가기' : source === 'contest' ? '공모전 둘러보기' : '전체 글 보기'}</a>
+			{:else if source === 'instating'}
+				<a class="primary" href="/chat">내 채팅 보기</a>
+			{:else}
+				<a class="primary" href={href({ tab: 'mine' })}>내 신청 현황{pending ? ' · 받은 신청 ' + pending : ''}</a>
+			{/if}
+		</footer>
 	{/if}
 </div>
 
-<footer>
-	<small>{data.user ? '테스트 계정 · ' + prototypeNames[data.user - 1] : '프로토타입 · 예시 데이터'}</small>
-	{#if data.demo}<a href={accountHref}>{data.user ? '계정 전환' : '계정 선택'}</a>
-	{:else}<small>매칭 체험은 로컬 채팅 서버에서 가능해요.</small>{/if}
-</footer>
-
 <style>
-	.intro, article { padding-top: 24px; }
-	h2 { margin: 0; font-size: 18px; line-height: 1.5; font-weight: 700; }
-	h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
-	.hint, .byline, footer { color: var(--color-brand-muted); font-size: 13px; }
-	.hint { margin: 6px 0 16px; line-height: 1.6; }
-	.tabs, .filters, .request, .request form, footer { display: flex; align-items: center; }
-	.tabs a { flex: 1; padding: 14px 0; border-bottom: 2px solid var(--color-brand-border); text-align: center; font-size: 14px; }
-	.tabs .active { color: var(--color-brand); border-color: currentColor; font-weight: 700; }
-	.filters { gap: 8px; flex-wrap: wrap; margin: 12px 0; }
-	.filters a { padding: 10px 12px; border-radius: 18px; font-size: 13px; }
-	.chosen, .primary { color: white; background: var(--color-brand); }
-	.entry { display: flex; flex-direction: column; gap: 7px; padding: 16px 0; border-bottom: 1px solid var(--color-brand-border); }
-	.entry strong { font-size: 16px; }
-	.meta { margin: 0 0 3px; font-size: 12px; color: var(--color-brand); font-weight: 600; }
-	.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-	.notes .entry { min-height: 148px; border: 1px solid var(--color-brand-border); padding: 14px; }
-	.notes .byline { margin-top: auto; border-top: 1px solid var(--color-brand-border); padding-top: 8px; }
-	.empty { grid-column: 1 / -1; padding: 32px 0; text-align: center; }
-	.description { border-block: 1px solid var(--color-brand-border); margin: 24px 0; padding: 24px 0; }
-	.description p { font-size: 14px; line-height: 1.75; }
-	.primary { display: grid; width: 100%; min-height: 48px; place-items: center; border-radius: 12px; font-size: 14px; font-weight: 700; }
-	.request, footer { justify-content: space-between; gap: 10px; border-top: 1px solid var(--color-brand-border); font-size: 13px; }
-	.request { min-height: 52px; }
-	.request button, footer a { min-height: 44px; padding: 0 10px; align-content: center; }
-	.accept, footer a, .state { color: var(--color-brand); font-weight: 700; }
-	footer { padding: 4px 20px max(6px, env(safe-area-inset-bottom)); flex-shrink: 0; }
-	footer small { font-size: 12px; }
+	.campus {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+		word-break: keep-all;
+		overflow-wrap: anywhere;
+		font-size: 13px;
+		line-height: 1.55;
+	}
+	.campus :global(.chat-scroll) {
+		padding-bottom: 24px;
+	}
+	.campus :global(.subtle), .example {
+		font-size: 13px;
+		color: var(--color-brand-muted);
+	}
+	.campus :global(.eyebrow) {
+		color: var(--color-brand);
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.campus :global(.action-bar) {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 16px;
+		border-top: 1px solid var(--color-brand-border);
+		background: white;
+		padding: 12px 20px max(14px, env(safe-area-inset-bottom));
+	}
+	.campus :global(.primary), .campus :global(.secondary) {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 48px;
+		flex: 1;
+		padding: 8px 12px;
+		border-radius: 12px;
+		font-weight: 700;
+		font-size: 15px;
+		text-align: center;
+	}
+	.campus :global(.primary) { background: var(--color-brand); color: white; }
+	.campus :global(.primary:disabled) { color: var(--color-brand-muted); background: var(--color-brand-map); }
+	.campus :global(.secondary) { flex: 0 0 28%; color: var(--color-brand); border: 1px solid currentColor; }
+	.account, .example { flex: 0 0 29%; }
+	.account {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		min-height: 48px;
+	}
+	.account small { font-size: 12px; color: var(--color-brand-muted); }
+	.account span { display: flex; align-items: center; font-weight: 700; font-size: 14px; }
+	@media (max-width: 359px) {
+		.campus :global(.action-bar) { gap: 10px; }
+		.campus :global(.primary) { font-size: 14px; padding-inline: 8px; }
+	}
+	@media (max-height: 520px) {
+		.campus :global(.action-bar) { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+	}
 </style>
