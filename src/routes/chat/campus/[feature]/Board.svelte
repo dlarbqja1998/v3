@@ -16,6 +16,7 @@
 	const source = $derived(data.feature.id);
 	const items = $derived(visiblePosts(data.posts, state, data.taken, data.user));
 	const openFilter = $derived(href({ panel: 'filter' }));
+	const residenceFilter = $derived(state.recommend ? href({ panel: 'residence' }) : openFilter);
 	const required = $derived(habits.filter(h => state.required.includes(h.key)));
 	const changed = $derived(state.filter || state.category || state.audience || state.size || state.mbti || state.recommend);
 	const reset = $derived(href({ filter: source === 'contest' ? state.filter : null, size: null, category: null, audience: null, mbti: null, tab: null }));
@@ -71,8 +72,8 @@
 			<p class="subtle">{state.recommend ? '필수 조건 ' + required.length + '개를 만족하는 글이 ' + items.length + '개예요.' : '희망 생활관과 생활 습관을 비교해 보세요.'}</p>
 		</div>
 		<nav class="pills dorm" aria-label="룸메이트 필터">
-			<a class="selected" href={openFilter}><span>{state.filter || '전체 생활관'}<AppIcon name="chevron" size={20} class="-rotate-90" /></span></a>
-			<a href={openFilter} class:selected={state.size}><span>{state.size || '인실 전체'}<AppIcon name="chevron" size={20} class="-rotate-90" /></span></a>
+			<a class="selected" href={residenceFilter}><span>{state.filter || '전체 생활관'}<AppIcon name="chevron" size={20} class="-rotate-90" /></span></a>
+			<a href={residenceFilter} class:selected={state.size}><span>{state.size || '인실 전체'}<AppIcon name="chevron" size={20} class="-rotate-90" /></span></a>
 			{#if state.recommend}
 				<a class="edit" href={openFilter}>조건 수정</a>
 			{:else if state.filter || state.size}
@@ -92,7 +93,7 @@
 			{#if item.source === 'instating'}
 				<a href={detail(item)}><NoteCard note={item} /></a>
 			{:else if item.source === 'contest'}
-				<a class="entry" href={detail(item)}>
+				<a class="entry notice" href={detail(item)}>
 					<div class="line">
 						<span>{item.filter}{activity.label && item.filter === '접수 중' ? ' · ' + activity.label : ''}</span>
 						<span>{deadline(item, data.today)}</span>
@@ -142,14 +143,14 @@
 {/if}
 
 <style>
-	h2 { font-size: 16px; line-height: 1.45; font-weight: 700; }
+	h2 { font-size: 16px; line-height: 20px; font-weight: 650; }
 	small, .caption { color: var(--color-brand-muted); font-size: 12px; }
-	.round { padding: 12px 0 14px; }
-	.round p { margin-top: 3px; }
-	.intro { padding: 20px 0 18px; }
-	.intro h2 { margin: 8px 0 5px; font-size: 18px; }
+	.round { display: grid; gap: 5px; padding: 14px 0 18px; }
+	.round .eyebrow { line-height: 14px; }
+	.intro { padding: 18px 0 24px; }
+	.intro h2 { margin: 8px 0 6px; font-size: 18px; line-height: 22px; font-weight: 700; }
 	.pills { display: flex; align-items: center; gap: 8px; }
-	.pills a { display: flex; align-items: center; min-height: 46px; justify-content: center; font-weight: 500; }
+	.pills a { display: flex; align-items: center; min-height: 44px; justify-content: center; font-weight: 500; }
 	.pills span {
 		display: flex;
 		align-items: center;
@@ -161,28 +162,51 @@
 		white-space: nowrap;
 	}
 	.pills .selected span { background: var(--color-brand); color: white; font-weight: 600; }
-	.contest { padding: 6px 0; }
-	.contest a, .gender a { flex: 1; }
-	.gender a:last-child { flex: 1.2; }
+	.contest { padding: 8px 0; }
+	.contest a { flex: 1; }
+	.gender a { flex: 0 1 66px; }
+	.gender a:last-child { flex-basis: 84px; }
 	.gender span { padding-inline: 6px; }
+	.dorm { padding-top: 14px; }
+	.dorm span { min-height: 32px; padding-inline: 13px; }
+	.dorm a:first-child { min-width: 116px; }
 	.dorm small, .edit { margin-left: auto; }
 	.edit { color: var(--color-brand); min-width: 48px; }
 	.required { padding: 8px 0 4px; }
 	.count, .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-	.count { margin: 14px 0 2px; }
+	.count { min-height: 48px; }
 	.entry {
-		display: block;
-		padding: 24px 0;
-		border-bottom: 1px solid var(--color-brand-border);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 16px 0;
+		min-height: 163px;
+		position: relative;
 	}
-	.line { color: var(--color-brand); font-size: 12px; font-weight: 500; }
-	h3 { margin: 8px 0 6px; font-size: 16px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
-	.entry p + p { margin-top: 6px; }
-	.entry .subtle { font-size: 12px; }
-	.profile { padding: 20px 0 24px; }
-	.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; margin-top: 14px; }
+	.entry::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 16px;
+		height: 1px;
+		background: var(--color-brand-border);
+	}
+	.line { font-size: 12px; color: var(--color-brand); font-variant-numeric: tabular-nums; }
+	h3 { font-size: 16px; font-weight: 650; line-height: 22px; text-wrap: balance; }
+	.notice h3 { max-inline-size: 10em; }
+	.entry .subtle { font-size: 12px; line-height: 14px; }
+	.profile {
+		min-height: 154px;
+		padding: 16px 16px 22px;
+		margin-bottom: 8px;
+	}
+	.profile::after { inset: auto 16px 0; }
+	.profile .subtle { margin-top: -2px; }
+	.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; margin-top: 12px; }
 	.notes a { display: grid; }
-	.caption { margin-top: 20px; line-height: 1.6; }
+	.caption { margin-top: auto; padding-top: 14px; line-height: 17px; }
+	@media (hover: hover) {
+		.entry:hover h3, .notes a:hover :global(strong) { color: var(--color-brand); }
+	}
 	.empty { padding-top: 16vh; text-align: center; }
 	.empty p { margin-top: 8px; }
 	.empty a { display: inline-grid; min-height: 44px; place-items: center; color: var(--color-brand); font-weight: 700; margin-top: 12px; }
@@ -191,5 +215,26 @@
 		.pills span { padding-inline: 8px; }
 		.gender span { padding-inline: 2px; }
 		.notes { column-gap: 10px; }
+		.profile { padding-inline: 8px; }
+		.profile::after { inset-inline: 8px; }
+		.dorm a:first-child { min-width: auto; }
+	}
+	@media (max-height: 700px) {
+		.intro { padding-block: 14px 10px; }
+		.dorm { padding-top: 6px; }
+		.profile { min-height: 132px; }
+		.notice { min-height: 0; padding-block: 16px 22px; }
+		.notice::after { bottom: 0; }
+		.notice h3 { max-inline-size: none; }
+	}
+	@media (max-height: 520px) {
+		.intro { padding-block: 8px 0; }
+		.intro .eyebrow, .round .subtle { display: none; }
+		.intro h2 { margin: 0; font-size: 16px; }
+		.round { display: flex; align-items: center; gap: 12px; padding-block: 6px; }
+		.dorm, .contest { padding-block: 0; }
+		.count { min-height: 32px; }
+		.profile { padding-block: 10px 12px; min-height: 0; }
+		.entry { gap: 5px; }
 	}
 </style>

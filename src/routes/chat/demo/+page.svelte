@@ -23,18 +23,25 @@
 	{#if data.host}
 		<p>다른 계정으로 신청하고, 모집자인 {names[data.host - 1]} 계정에서 수락해 보세요.</p>
 	{:else}
-		<p>한 기기에서 계정을 바꾸거나, 두 기기에서 다른 계정을 골라 대화해 보세요.</p>
+		<p>한 기기에서 계정을 바꿔 가며 대화하거나 두 기기에서 서로 다른 계정을 선택해 보세요.</p>
 	{/if}
-	{#if data.shared}<p>팀이 신청과 대화 내용을 공유합니다. 개인정보는 입력하지 마세요.</p>{/if}
-	<form method="POST" use:enhance action={data.next ? '?/account&next=' + encodeURIComponent(data.next) : '?/account'}>
-		{#each names as name, i}<button
+	<form class="accounts" method="POST" use:enhance action={data.next ? '?/account&next=' + encodeURIComponent(data.next) : '?/account'}>
+		{#each names as name, i}
+			<button
 				type="submit"
 				name="account"
 				value={i + 1}
 				aria-pressed={data.selected === i + 1}
-				><span>{name}{#if data.host === i + 1}<small>모집자</small>{/if}</span><small>{data.selected === i + 1 ? '선택됨' : '선택'}</small></button
-			>{/each}
+			>
+				<span>{name}{#if data.host === i + 1}<small>모집자</small>{/if}</span>
+				<span class="choice">
+					{#if data.selected === i + 1}현재 계정{/if}
+					<AppIcon name="chevron" size={20} class="rotate-180" />
+				</span>
+			</button>
+		{/each}
 	</form>
+	{#if data.shared}<p class="guidance">팀이 신청과 대화 내용을 공유합니다. 개인정보는 입력하지 마세요.</p>{/if}
 	{#if data.selected && !data.next}
 		<h2>{names[data.selected - 1]}의 예시 채팅방</h2>
 		<p>
@@ -49,14 +56,15 @@
 				>{actions[data.selected - 1].label}</button
 			>
 		</form>
-		<a href="/chat">내 채팅 목록</a>
+		<a href="/chat">내 채팅 목록<AppIcon name="chevron" size={20} class="rotate-180" /></a>
 	{/if}
 </div>
 
 <style>
 	h2 {
-		margin: 28px 0 6px;
-		font-size: 16px;
+		margin: 24px 0 8px;
+		font-size: 18px;
+		line-height: 24px;
 		font-weight: 700;
 	}
 	p,
@@ -65,11 +73,16 @@
 		font-size: 13px;
 	}
 	p { word-break: keep-all; line-height: 1.6; }
-	p + p { margin-top: 8px; }
+	.guidance { margin-top: 16px; font-size: 12px; }
 	span small { margin-left: 8px; font-size: 12px; }
 	form {
 		margin: 12px 0;
 	}
+	.accounts { margin-top: 24px; border-top: 1px solid var(--color-brand-border); }
+	.accounts button { font-size: 15px; min-height: 56px; font-weight: 600; }
+	.accounts small { font-weight: 400; }
+	.choice { display: flex; align-items: center; gap: 4px; color: var(--color-brand-muted); font-size: 12px; }
+	button[aria-pressed='true'] .choice { color: inherit; }
 	button,
 	.chat-scroll a {
 		min-height: 54px;
@@ -86,7 +99,9 @@
 	}
 	.primary {
 		justify-content: center;
-		border-radius: 10px;
+		font-size: 15px;
+		border-radius: 12px;
+		border: none;
 		background: var(--color-brand);
 		color: white;
 		font-weight: 700;

@@ -55,6 +55,16 @@ describe('매칭 예시 탐색', () => {
 		expect(list('roommate', { tab: 'recommend' }, ['dorm-jayu'], 1).some(p => p.id === 'dorm-jayu')).toBe(false);
 	});
 
+	it('생활관부터 펼치는 조건 화면은 룸메이트 추천에서만 연다', () => {
+		const params = new URLSearchParams({ tab: 'recommend', panel: 'residence', size: '2인실' });
+		const target = (source: ChatSource) => new URL(campusHref(source, params), 'https://example.test').searchParams;
+		expect(target('roommate').get('panel')).toBe('residence');
+		expect(target('contest').has('panel')).toBe(false);
+		expect(target('instating').has('panel')).toBe(false);
+		params.delete('tab');
+		expect(target('roommate').has('panel')).toBe(false);
+	});
+
 	it('필터 복귀 주소에는 검증된 조건과 선택한 글만 보존한다', () => {
 		const params = new URLSearchParams({ tab: 'recommend', filter: '자유관', size: '2인실',
 			required: 'sound,smoke,invalid', panel: 'filter', category: '기획', next: '//example.com' });

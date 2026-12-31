@@ -1365,7 +1365,7 @@
 			event.preventDefault();
 			open();
 		}}>
-		<AppIcon name={icon} size={20} />
+		<span class="shortcut-symbol"><AppIcon name={icon} size={20} /></span>
 		{#if compactLabel}
 			<span class="min-[380px]:hidden">{compactLabel}</span><span class="hidden min-[380px]:inline">{label}</span>
 		{:else}<span>{label}</span>{/if}
@@ -1537,6 +1537,7 @@
 			<div class="flex min-h-0 w-full flex-col">
 				<button
 					class="group -mx-1 flex h-9 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing focus-visible:outline-none"
+					class:home-grip={sheetMode === 'home' && data.communityPrototype}
 					type="button"
 					role="slider"
 					aria-label="바텀시트 높이 조절"
@@ -1562,7 +1563,7 @@
 					onCategoryChange={(category) => changeOutsideDirectory({category})} onCuisineChange={(cuisine) => changeOutsideDirectory({cuisine})}
 					onReset={()=>changeOutsideDirectory({...EMPTY_OUTSIDE_VIEW,zone:outsideDirectory.zone})} initialScroll={outsideDirectory.scrollTop??0}/>
 			{:else if sheetMode === 'home'}
-				<nav class="grid shrink-0 grid-cols-4" aria-label="홈 바로가기" data-lifestyle-shortcuts>
+				<nav class="grid shrink-0 grid-cols-4" class:home-services={data.communityPrototype} aria-label="홈 바로가기" data-lifestyle-shortcuts>
 					{#each lifestyleItems as item}
 						{@render homeShortcut(item.title, item.icon, `/?view=${item.id}`, () => openLifestyle(item.id))}
 					{/each}
@@ -2021,3 +2022,39 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.shortcut-symbol { display: contents; }
+	.home-grip { height: 32px; }
+	.home-grip span { width: 36px; background: #d9d7da; }
+	.home-services { row-gap: 10px; }
+	.home-services a {
+		gap: 4px;
+		color: #19181a;
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 14px;
+		white-space: nowrap;
+	}
+	.home-services .shortcut-symbol {
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 30px;
+		border-radius: 10px;
+		background: #f5f5f5;
+		color: #444346;
+		transition: background-color 160ms ease, color 160ms ease;
+	}
+	.home-services a:is(:active, :focus-visible) { color: var(--color-brand); }
+	.home-services a:is(:active, :focus-visible) .shortcut-symbol {
+		background: #f7eff2;
+		color: var(--color-brand);
+	}
+	@media (hover: hover) {
+		.home-services a:hover .shortcut-symbol { background: #f7eff2; color: var(--color-brand); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.home-services .shortcut-symbol { transition: none; }
+	}
+</style>

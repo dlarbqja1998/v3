@@ -568,14 +568,15 @@
 		max-width: min(80%, calc(100% - 66px));
 		background: var(--color-brand-map);
 		border-radius: 12px;
-		padding: 11px 14px;
-		font-size: 14px;
-		line-height: 1.5;
+		padding: 12px 14px;
+		font-size: 13px;
+		line-height: 20px;
+		word-break: keep-all;
 		overflow-wrap: anywhere;
 		white-space: pre-wrap;
 	}
 	.mine .bubble {
-		background: #f7eef1;
+		background: var(--message-mine);
 	}
 	time {
 		flex: none;
@@ -589,8 +590,15 @@
 		gap: 12px;
 		flex: none;
 		align-items: flex-end;
-		padding: 12px 20px max(14px, env(safe-area-inset-bottom));
-		border-top: 1px solid var(--color-brand-border);
+		position: relative;
+		padding: 12px 20px max(22px, env(safe-area-inset-bottom));
+	}
+	.compose::before, .blocked::before {
+		content: '';
+		position: absolute;
+		inset: 0 20px auto;
+		height: 1px;
+		background: var(--color-brand-border);
 	}
 	.compose textarea,
 	.report input {
@@ -614,8 +622,8 @@
 		font-weight: 700;
 	}
 	.compose button:disabled {
-		background: var(--color-brand-map);
-		color: var(--color-brand-muted);
+		background: var(--message-mine);
+		color: var(--color-brand);
 	}
 	.compose textarea {
 		min-height: 48px;

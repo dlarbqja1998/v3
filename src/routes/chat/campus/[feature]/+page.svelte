@@ -14,7 +14,8 @@
 	const source = $derived(data.feature.id);
 	const post = $derived(data.posts.find(item => item.id === data.postId));
 	const view = $derived(browseState(source, page.url.searchParams));
-	const filtering = $derived(!post && page.url.searchParams.get('panel') === 'filter');
+	const expandResidence = $derived(view.recommend && page.url.searchParams.get('panel') === 'residence');
+	const filtering = $derived(!post && (expandResidence || page.url.searchParams.get('panel') === 'filter'));
 	const href: CampusLink = changes => campusHref(source, page.url.searchParams, changes);
 	const listUrl = $derived(href({ post: null, panel: null }));
 	const accountHref = $derived('/chat/demo?next=' + encodeURIComponent(href()));
@@ -68,21 +69,22 @@
 	{#snippet account()}
 		{#if data.user}
 			<a class="account" href={accountHref} aria-label={'테스트 계정 전환 · ' + prototypeNames[data.user - 1]}>
-				<small>테스트 계정</small>
-				<span>{prototypeNames[data.user - 1]}<AppIcon name="chevron" size={20} class="rotate-180" /></span>
+				<AppIcon name="my" size={20} />
+				<span>{prototypeNames[data.user - 1]} 계정</span>
+				<AppIcon name="chevron" size={20} class="rotate-180" />
 			</a>
 		{:else}
 			<span class="example">예시 데이터</span>
 		{/if}
 	{/snippet}
 	{#if filtering}
-		<Filters {data} initial={view} {href} />
+		<Filters {data} initial={view} {href} {expandResidence} />
 	{:else if post}
 		{#key post.id}
 			<Detail {data} {post} {form} {accountHref} {listUrl} {account} {href} />
 		{/key}
 	{:else}
-		<div class="chat-scroll board" bind:this={scroll}>
+		<div class="chat-scroll board" class:paper-board={source === 'instating'} class:profiles={source === 'roommate'} bind:this={scroll}>
 			<Board {data} state={view} {href} {browseUrl} />
 		</div>
 		<footer class="action-bar">
@@ -111,11 +113,15 @@
 		word-break: keep-all;
 		overflow-wrap: anywhere;
 		font-size: 13px;
-		line-height: 1.55;
+		line-height: 20px;
 	}
 	.campus :global(.chat-scroll) {
 		padding-bottom: 24px;
 	}
+	.board { display: flex; flex-direction: column; }
+	.board > :global(*) { flex-shrink: 0; }
+	.paper-board { --tab-height: 44px; }
+	.profiles { --tab-label: 13px; }
 	.campus :global(.subtle), .example {
 		font-size: 13px;
 		color: var(--color-brand-muted);
@@ -123,16 +129,23 @@
 	.campus :global(.eyebrow) {
 		color: var(--color-brand);
 		font-size: 12px;
-		font-weight: 500;
+		font-weight: 400;
 	}
 	.campus :global(.action-bar) {
+		position: relative;
 		display: flex;
 		flex-shrink: 0;
 		align-items: center;
-		gap: 16px;
-		border-top: 1px solid var(--color-brand-border);
+		gap: 14px;
 		background: white;
-		padding: 12px 20px max(14px, env(safe-area-inset-bottom));
+		padding: 12px 20px max(22px, env(safe-area-inset-bottom));
+	}
+	.campus :global(.action-bar)::before {
+		content: '';
+		position: absolute;
+		inset: 0 20px auto;
+		height: 1px;
+		background: var(--color-brand-border);
 	}
 	.campus :global(.primary), .campus :global(.secondary) {
 		display: flex;
@@ -149,15 +162,20 @@
 	.campus :global(.primary) { background: var(--color-brand); color: white; }
 	.campus :global(.primary:disabled) { color: var(--color-brand-muted); background: var(--color-brand-map); }
 	.campus :global(.secondary) { flex: 0 0 28%; color: var(--color-brand); border: 1px solid currentColor; }
-	.account, .example { flex: 0 0 29%; }
+	.account, .example { flex: 0 0 33.14%; }
 	.account {
 		display: flex;
-		flex-direction: column;
-		justify-content: center;
+		align-items: center;
+		color: var(--color-brand-muted);
 		min-height: 48px;
+		font-size: 13px;
+		white-space: nowrap;
 	}
-	.account small { font-size: 12px; color: var(--color-brand-muted); }
-	.account span { display: flex; align-items: center; font-weight: 700; font-size: 14px; }
+	.account > span { margin-left: 6px; }
+	.account:active { color: var(--color-brand); }
+	@media (max-height: 720px) {
+		.campus :global(.action-bar) { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+	}
 	@media (max-width: 359px) {
 		.campus :global(.action-bar) { gap: 10px; }
 		.campus :global(.primary) { font-size: 14px; padding-inline: 8px; }

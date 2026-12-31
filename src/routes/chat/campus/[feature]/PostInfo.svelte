@@ -9,7 +9,7 @@
 </script>
 
 {#if post.source === 'contest'}
-	<div class="heading">
+	<div class="heading contest">
 		<div class="eyebrow"><span>{post.filter}</span><span>{deadline(post, today)}</span></div>
 		<h2>{post.title}</h2>
 		<p class="subtle">{post.host} · {post.category}</p>
@@ -70,10 +70,12 @@
 	.heading { margin: 20px 0 24px; }
 	.eyebrow { display: flex; justify-content: space-between; }
 	h2 { margin: 8px 0 6px; font-size: 18px; line-height: 1.4; font-weight: 700; text-wrap: balance; }
+	.contest h2 { max-inline-size: 10em; line-height: 22px; margin-block: 10px; }
+	.contest .subtle { font-size: 12px; }
 	h3 { margin-bottom: 10px; }
 	strong { display: block; margin-bottom: 6px; font-size: 14px; }
 	section p + p { margin-top: 4px; }
-	.info { padding-bottom: 16px; }
+	.info { padding: 12px 0 16px; border-top: 1px solid var(--color-brand-border); }
 	dl div { display: flex; gap: 14px; padding: 14px 0; }
 	dl div + div { border-top: 1px solid var(--color-brand-border); }
 	dt { flex: 0 0 24%; color: var(--color-brand-muted); }
@@ -84,6 +86,7 @@
 	.matched { margin: 24px 0; font-size: 15px; font-weight: 700; }
 	@media (max-height: 640px) {
 		.heading { margin-block: 10px 20px; }
+		.contest h2 { max-inline-size: none; }
 		.rules { margin-top: 10px; }
 		.rules div { padding-block: 9px; }
 		p.notice { margin-top: 12px; }

@@ -80,6 +80,7 @@ export function campusHref(source: ChatSource, query: URLSearchParams, changes: 
 	if (source === 'instating' && state.mbti) result.set('mbti', state.mbti);
 	const post = params.get('post');
 	if (post && /^[a-z0-9-]{1,64}$/.test(post)) result.set('post', post);
+	else if (state.recommend && params.get('panel') === 'residence') result.set('panel', 'residence');
 	else if (params.get('panel') === 'filter') result.set('panel', 'filter');
 	return '/chat/campus/' + source + (result.size ? '?' + result.toString() : '');
 }

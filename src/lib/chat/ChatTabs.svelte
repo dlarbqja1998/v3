@@ -14,24 +14,27 @@
 
 <style>
 	nav {
-		position: relative;
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		background: var(--color-brand-surface);
 		display: flex;
 		align-items: stretch;
 		flex: none;
 	}
 	a {
 		flex: 1;
-		min-height: 48px;
+		min-height: var(--tab-height, 48px);
 		display: grid;
 		place-items: center;
 		color: var(--color-brand-muted);
-		font-size: 14px;
+		font-size: var(--tab-label, 14px);
 		font-weight: 500;
 		white-space: nowrap;
 	}
 	a[aria-current] {
 		color: var(--color-brand);
-		font-weight: 700;
+		font-weight: 650;
 	}
 	nav::after {
 		content: '';

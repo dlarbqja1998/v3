@@ -48,7 +48,7 @@
 <div class="chat-scroll">
 	{#if data.demo}
 		<a class="account" href={'/chat/demo?next=' + encodeURIComponent(tabs[selection + 1].href)}>
-			<span>테스트 계정 · <strong>{prototypeNames[data.user - 1]}</strong></span>
+			<span><AppIcon name="my" size={20} class="mr-1.5" />테스트 계정 · <strong>{prototypeNames[data.user - 1]}</strong></span>
 			<span>계정 전환 <AppIcon name="chevron" size={20} class="rotate-180" /></span>
 		</a>
 	{/if}
@@ -92,10 +92,10 @@
 	.account, .meta { justify-content: space-between; }
 	.account { color: var(--color-brand-muted); }
 	.account strong { margin-left: 4px; color: var(--color-brand-text); }
-	.room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 18px 0; border-bottom: 1px solid var(--color-brand-border); }
+	.room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--color-brand-border); }
 	.meta small { color: var(--color-brand); font-size: 12px; font-weight: 500; }
-	.meta time { font-size: 12px; color: var(--color-brand-muted); }
-	.title { gap: 8px; }
+	.meta time { font-size: 12px; color: var(--color-brand-muted); font-variant-numeric: tabular-nums; }
+	.title { gap: 8px; line-height: 22px; }
 	.title strong { min-width: 0; font-size: 16px; font-weight: 700; }
 	.title span:not(.dot) { flex: 1; font-size: 12px; color: var(--color-brand-muted); }
 	.title span, .title strong, .room p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -104,4 +104,11 @@
 	.dot { flex: none; margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--color-brand); }
 	.empty { margin: 12vh 0 48px; text-align: center; word-break: keep-all; }
 	.empty h2 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+	@media (hover: hover) {
+		.room:hover strong, .account:hover, .sample:hover { color: var(--color-brand); }
+	}
+	@media (max-height: 600px) {
+		.room { padding: 12px 0; gap: 4px; }
+		.empty { margin: 32px 0 24px; }
+	}
 </style>

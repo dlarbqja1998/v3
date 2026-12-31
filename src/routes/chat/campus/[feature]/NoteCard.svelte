@@ -43,9 +43,10 @@
 		border-radius: 2px;
 		color: var(--color-brand-marker);
 	}
-	.male { color: #2861c7; }
+	.male { color: var(--paper-blue); }
 	strong { font-size: 18px; line-height: 22px; font-weight: 700; }
-	p { margin: 10px 0 16px; font-size: 13px; line-height: 20px; }
+	p { margin: 10px 0 16px; font-size: 13px; line-height: 20px; text-wrap: balance; }
+	.expanded p { text-wrap: pretty; }
 	.preferred {
 		display: block;
 		margin-top: auto;
@@ -58,5 +59,10 @@
 	.expanded { min-height: clamp(170px, 26dvh, 220px); }
 	@media (max-width: 359px) {
 		.paper { padding-inline: 12px; }
+	}
+	@media (max-height: 520px) {
+		.paper:not(.expanded) { min-height: 148px; padding-block: 26px 8px; }
+		.paper:not(.expanded) .clip { top: -8px; height: 30px; }
+		.paper:not(.expanded) p { margin-block: 4px 7px; }
 	}
 </style>
